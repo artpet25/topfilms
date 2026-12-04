@@ -275,7 +275,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v27 · chart lisible</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v28 · click highlight</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -904,18 +904,19 @@ function drawChart(){
     ctx.beginPath();ctx.strokeStyle='rgba(0,0,0,0.07)';ctx.lineWidth=1;
     ctx.moveTo(pad.left,y);ctx.lineTo(pad.left+cw,y);ctx.stroke();
   });
-  // Bars
+  // Bars (highlight active filter)
   keys.forEach((k,i)=>{
     const x=pad.left+i*slotW+slotW/2-barW/2;
     const bh=Math.max(2,(barData[i]/maxVal)*ch);
     const y=pad.top+ch-bh;
-    ctx.fillStyle='rgba(196,150,58,0.18)';
+    const active=chartMonthFilter===k;
+    ctx.fillStyle=active?'rgba(196,150,58,0.95)':'rgba(196,150,58,0.18)';
     ctx.beginPath();
     if(ctx.roundRect)ctx.roundRect(x,y,barW,bh,[3,3,0,0]);
     else ctx.rect(x,y,barW,bh);
     ctx.fill();
     if(barData[i]>0&&slotW>=14){
-      ctx.fillStyle='rgba(139,100,20,0.9)';
+      ctx.fillStyle=active?'#5a3f0a':'rgba(139,100,20,0.9)';
       ctx.font='bold 11px sans-serif';ctx.textAlign='center';
       ctx.fillText(barData[i],x+barW/2,y-4);
     }
@@ -946,10 +947,13 @@ function drawChart(){
   const groups=[];let cur={year:yearForKey[0],start:0,end:0};
   for(let i=1;i<n;i++){if(yearForKey[i]!==cur.year){cur.end=i-1;groups.push(cur);cur={year:yearForKey[i],start:i,end:i};}}
   cur.end=n-1;groups.push(cur);
-  // Month row
-  ctx.fillStyle='rgba(50,48,60,0.95)';ctx.font='600 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  // Month row (highlight active filter)
+  ctx.textAlign='center';ctx.textBaseline='middle';
   monthLabels.forEach((l,i)=>{
     const x=pad.left+i*slotW+slotW/2;
+    const active=chartMonthFilter===keys[i];
+    ctx.fillStyle=active?'#8b5a10':'rgba(50,48,60,0.95)';
+    ctx.font=active?'bold 11px sans-serif':'600 10px sans-serif';
     ctx.fillText(l,x,yMonth);
   });
   // Vertical dashed separators between year groups
