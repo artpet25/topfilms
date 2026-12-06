@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v32 · fix TDZ crash</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v33 · 250 pile</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -830,7 +830,6 @@ const IMDB_SEED=[
 ["Dev.D","Anurag Kashyap",2009,144,"Drame, Romance"],
 ["Gangs of Wasseypur","Anurag Kashyap",2012,321,"Crime, Drame"],
 ["Rebel Without a Cause","Nicholas Ray",1955,111,"Drame"],
-["Autumn in New York","Joan Chen",2000,103,"Romance, Drame"],
 ["The Big Short","Adam McKay",2015,130,"Biopic, Comédie"],
 ["Creed","Ryan Coogler",2015,133,"Sport, Drame"],
 ["Soorarai Pottru","Sudha Kongara",2020,153,"Biopic, Drame"],
@@ -915,6 +914,18 @@ function seedImdbIfNeeded(){
   return true;
 }
 const seededImdbThisBoot=seedImdbIfNeeded();
+
+// One-time migration: remove entries seeded in error from earlier versions.
+const IMDB_REMOVED_TITLES=new Set(['Autumn in New York']);
+(function migrateRemovedImdb(){
+  const toRemove=movies.filter(m=>isImdb(m)&&IMDB_REMOVED_TITLES.has(m.title));
+  if(!toRemove.length)return;
+  const removeIds=new Set(toRemove.map(m=>m.id));
+  movies=movies.filter(m=>!removeIds.has(m.id));
+  save();
+  // Delete from Supabase too, when we have a client
+  try{if(typeof cloudDelete==='function'){toRemove.forEach(m=>cloudDelete(m.id));}}catch(e){}
+})();
 
 // Normalize title for matching (lowercase, strip accents, strip punctuation)
 function normTitle(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
