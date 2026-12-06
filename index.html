@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v34 · nettoyage cloud</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v35 · miroir 100↔250</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -1559,7 +1559,17 @@ function saveMovie(){
     emoji:document.getElementById('f-emoji').value.trim()||'🎬',
   };
   if(editId)movies=movies.map(x=>x.id===editId?m:x);else movies.unshift(m);
-  saveOne(m);render();closeModal();
+  saveOne(m);
+  // Mirror sync: propagate user-data fields to a matching entry in the OTHER list (same title)
+  const SYNC_FIELDS=['status','notePen','noteArt','notePenText','noteArtText','dateWatched','plat','poster','emoji'];
+  const nk=normTitle(m.title);
+  const mirror=movies.find(x=>x&&x.id!==m.id&&x.title&&normTitle(x.title)===nk&&isImdb(x)!==isImdb(m));
+  if(mirror){
+    let didChange=false;
+    SYNC_FIELDS.forEach(k=>{if(m[k]!==mirror[k]){mirror[k]=m[k];didChange=true;}});
+    if(didChange){syncLog('Miroir → "'+mirror.title+'" ('+(isImdb(mirror)?'IMDb':'perso')+')');saveOne(mirror);}
+  }
+  render();closeModal();
 }
 
 render();
