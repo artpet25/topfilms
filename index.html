@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v33 · 250 pile</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v34 · nettoyage cloud</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -1571,7 +1571,7 @@ render();
   try{
     const cloud=await cloudFetchAll();
     if(!cloud){console.warn('[sb] fetch returned null');return;}
-    const valid=cloud.filter(m=>m&&m.id&&typeof m.title==='string'&&m.title);
+    const valid=cloud.filter(m=>m&&m.id&&typeof m.title==='string'&&m.title&&!(isImdb(m)&&IMDB_REMOVED_TITLES.has(m.title)));
     console.log('[sb] cloud rows:',cloud.length,'valid:',valid.length);
     if(!valid.length){
       // Cloud empty or corrupted → push local up
@@ -1583,7 +1583,10 @@ render();
     const localOnly=snapshot.filter(m=>!cloudIds.has(m.id));
     const byId=new Map(snapshot.map(m=>[m.id,m]));
     valid.forEach(m=>byId.set(m.id,m));
-    movies=[...byId.values()].filter(m=>m&&m.title);
+    movies=[...byId.values()].filter(m=>m&&m.title&&!(isImdb(m)&&IMDB_REMOVED_TITLES.has(m.title)));
+    // Re-fire cloud deletes for any removed titles that still linger in cloud
+    const staleInCloud=cloud.filter(m=>m&&isImdb(m)&&IMDB_REMOVED_TITLES.has(m.title));
+    staleInCloud.forEach(m=>cloudDelete(m.id));
     if(!movies.length){movies=snapshot;}
     save();
     render();
