@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v31 · hydrate auto</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v32 · fix TDZ crash</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -888,6 +888,19 @@ if(!movies||!movies.length){
 function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(movies));}
 function saveOne(m){save();cloudUpsert(m);}
 
+// Helpers defined BEFORE seed/hydrate calls so they are in scope at parse time
+function isImdb(m){return !!(m&&typeof m.id==='string'&&m.id.startsWith('imdb_'));}
+let activeList=localStorage.getItem('cj_active_list')||'perso';
+function inActiveList(m){return activeList==='imdb'?isImdb(m):!isImdb(m);}
+function switchList(name){
+  activeList=name;localStorage.setItem('cj_active_list',name);
+  document.getElementById('list-btn-perso').classList.toggle('active',name==='perso');
+  document.getElementById('list-btn-imdb').classList.toggle('active',name==='imdb');
+  document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'Ton suivi de films personnel';
+  filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
+  render();
+}
+
 // IMDb Top 250 seeding: if no imdb_* movies exist locally, seed them
 function seedImdbIfNeeded(){
   const hasImdb=movies.some(m=>m&&typeof m.id==='string'&&m.id.startsWith('imdb_'));
@@ -939,20 +952,9 @@ function hydrateImdbFromPerso(){
   return changed;
 }
 // Auto-hydrate on fresh seed (before cloud fetch so push includes hydrated data)
-if(seededImdbThisBoot)hydrateImdbFromPerso();
+try{if(seededImdbThisBoot)hydrateImdbFromPerso();}catch(e){console.warn('[hydrate init]',e);}
 
 let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
-let activeList=localStorage.getItem('cj_active_list')||'perso';
-const isImdb=m=>m&&typeof m.id==='string'&&m.id.startsWith('imdb_');
-const inActiveList=m=>activeList==='imdb'?isImdb(m):!isImdb(m);
-function switchList(name){
-  activeList=name;localStorage.setItem('cj_active_list',name);
-  document.getElementById('list-btn-perso').classList.toggle('active',name==='perso');
-  document.getElementById('list-btn-imdb').classList.toggle('active',name==='imdb');
-  document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'Ton suivi de films personnel';
-  filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
-  render();
-}
 let showDirectors=localStorage.getItem('cj_show_dir')==='1';
 let showNotes=localStorage.getItem('cj_show_notes')!=='0';
 let showPlat=localStorage.getItem('cj_show_plat')!=='0';
