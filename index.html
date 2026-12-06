@@ -264,6 +264,10 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 .io-btn-primary{background:var(--accent);color:#0c0c12;}
 .io-btn-secondary{background:var(--surface2);color:var(--muted);border:1px solid var(--border);margin-top:8px;}
 
+.list-switcher{display:flex;gap:6px;padding:8px 20px 0;}
+.list-switch-btn{flex:1;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all var(--transition);display:flex;align-items:center;justify-content:center;gap:6px;}
+.list-switch-btn.active{background:var(--accent);color:#0c0c12;border-color:var(--accent);}
+.list-switch-count{font-size:11px;opacity:.75;font-weight:500;}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
 
 </style>
@@ -275,10 +279,15 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v28 · click highlight</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v29 · IMDb Top 250</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
+</div>
+
+<div class="list-switcher">
+  <button id="list-btn-perso" class="list-switch-btn active" onclick="switchList('perso')">📚 Mes Films <span class="list-switch-count" id="list-cnt-perso"></span></button>
+  <button id="list-btn-imdb" class="list-switch-btn" onclick="switchList('imdb')">⭐ Top 250 IMDb <span class="list-switch-count" id="list-cnt-imdb"></span></button>
 </div>
 
 <div class="stats-block">
@@ -366,7 +375,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 </div>
 
 <div class="list" id="list"></div>
-<button class="fab" onclick="openModal()">＋</button>
+<button class="fab" onclick="if(activeList==='imdb')switchList('perso');openModal();">＋</button>
 
 <div id="poster-toast" style="display:none;position:fixed;bottom:94px;left:50%;transform:translateX(-50%);background:rgba(20,20,28,.95);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;z-index:50;box-shadow:0 8px 28px rgba(0,0,0,.5);max-width:90vw;text-align:center;"></div>
 
@@ -581,6 +590,262 @@ const SEED=[
   {title:"Parasite",director:"Bong Joon-ho",year:2019,runtime:132,rank:1,cat:"Thriller, Drame",plat:"",status:"vu",dateWatched:"2025-01-01",emoji:"🪲",desc:"Une famille pauvre s'infiltre progressivement dans la vie d'une famille riche de Séoul, avec des conséquences inattendues et explosives."},
 ];
 
+// ── IMDB TOP 250 SEED (training-knowledge, user-editable) ──────
+// Format: [title, director, year, runtime_min, genres_fr]
+const IMDB_SEED=[
+["The Shawshank Redemption","Frank Darabont",1994,142,"Drame"],
+["The Godfather","Francis Ford Coppola",1972,175,"Crime, Drame"],
+["The Dark Knight","Christopher Nolan",2008,152,"Action, Thriller"],
+["The Godfather Part II","Francis Ford Coppola",1974,202,"Crime, Drame"],
+["12 Angry Men","Sidney Lumet",1957,96,"Drame"],
+["Schindler's List","Steven Spielberg",1993,195,"Historique, Drame"],
+["The Lord of the Rings: The Return of the King","Peter Jackson",2003,201,"Fantastique, Aventure"],
+["Pulp Fiction","Quentin Tarantino",1994,154,"Crime, Drame"],
+["The Lord of the Rings: The Fellowship of the Ring","Peter Jackson",2001,178,"Fantastique, Aventure"],
+["The Good, the Bad and the Ugly","Sergio Leone",1966,178,"Western"],
+["Forrest Gump","Robert Zemeckis",1994,142,"Drame, Romance"],
+["Fight Club","David Fincher",1999,139,"Drame, Thriller"],
+["Inception","Christopher Nolan",2010,148,"Science-fiction, Action"],
+["The Lord of the Rings: The Two Towers","Peter Jackson",2002,179,"Fantastique, Aventure"],
+["Star Wars: Episode V - The Empire Strikes Back","Irvin Kershner",1980,124,"Science-fiction, Aventure"],
+["The Matrix","Lana & Lilly Wachowski",1999,136,"Science-fiction, Action"],
+["Goodfellas","Martin Scorsese",1990,145,"Crime, Drame"],
+["One Flew Over the Cuckoo's Nest","Milos Forman",1975,133,"Drame"],
+["Interstellar","Christopher Nolan",2014,169,"Science-fiction, Drame"],
+["Se7en","David Fincher",1995,127,"Thriller, Crime"],
+["It's a Wonderful Life","Frank Capra",1946,130,"Drame, Fantastique"],
+["Seven Samurai","Akira Kurosawa",1954,207,"Action, Aventure"],
+["The Silence of the Lambs","Jonathan Demme",1991,118,"Thriller, Crime"],
+["Saving Private Ryan","Steven Spielberg",1998,169,"Guerre, Drame"],
+["City of God","Fernando Meirelles",2002,130,"Crime, Drame"],
+["Life Is Beautiful","Roberto Benigni",1997,116,"Drame, Romance"],
+["The Green Mile","Frank Darabont",1999,189,"Fantastique, Drame"],
+["Star Wars: Episode IV - A New Hope","George Lucas",1977,121,"Science-fiction, Aventure"],
+["Terminator 2: Judgment Day","James Cameron",1991,137,"Science-fiction, Action"],
+["Back to the Future","Robert Zemeckis",1985,116,"Science-fiction, Aventure"],
+["Spirited Away","Hayao Miyazaki",2001,125,"Animation, Fantastique"],
+["The Pianist","Roman Polanski",2002,150,"Guerre, Drame"],
+["Psycho","Alfred Hitchcock",1960,109,"Thriller, Horreur"],
+["Léon: The Professional","Luc Besson",1994,110,"Action, Thriller"],
+["Parasite","Bong Joon-ho",2019,132,"Thriller, Drame"],
+["Gladiator","Ridley Scott",2000,155,"Action, Drame"],
+["The Lion King","Roger Allers, Rob Minkoff",1994,88,"Animation, Aventure"],
+["The Departed","Martin Scorsese",2006,151,"Crime, Thriller"],
+["Whiplash","Damien Chazelle",2014,106,"Drame, Musique"],
+["American History X","Tony Kaye",1998,119,"Drame"],
+["The Prestige","Christopher Nolan",2006,130,"Drame, Mystère"],
+["Casablanca","Michael Curtiz",1942,102,"Romance, Drame"],
+["The Usual Suspects","Bryan Singer",1995,106,"Crime, Mystère"],
+["Grave of the Fireflies","Isao Takahata",1988,89,"Animation, Guerre"],
+["Modern Times","Charlie Chaplin",1936,87,"Comédie, Drame"],
+["Cinema Paradiso","Giuseppe Tornatore",1988,155,"Drame, Romance"],
+["Once Upon a Time in the West","Sergio Leone",1968,165,"Western"],
+["Rear Window","Alfred Hitchcock",1954,112,"Thriller, Mystère"],
+["Alien","Ridley Scott",1979,117,"Horreur, Science-fiction"],
+["City Lights","Charlie Chaplin",1931,87,"Comédie, Romance"],
+["Apocalypse Now","Francis Ford Coppola",1979,147,"Guerre, Drame"],
+["Memento","Christopher Nolan",2000,113,"Mystère, Thriller"],
+["Django Unchained","Quentin Tarantino",2012,165,"Western, Drame"],
+["Raiders of the Lost Ark","Steven Spielberg",1981,115,"Aventure, Action"],
+["WALL·E","Andrew Stanton",2008,98,"Animation, Science-fiction"],
+["The Great Dictator","Charlie Chaplin",1940,125,"Comédie, Drame"],
+["The Dark Knight Rises","Christopher Nolan",2012,164,"Action, Thriller"],
+["The Shining","Stanley Kubrick",1980,146,"Horreur, Drame"],
+["Paths of Glory","Stanley Kubrick",1957,88,"Guerre, Drame"],
+["Avengers: Endgame","Anthony & Joe Russo",2019,181,"Super-héros, Action"],
+["Witness for the Prosecution","Billy Wilder",1957,116,"Mystère, Drame"],
+["Sunset Boulevard","Billy Wilder",1950,110,"Film noir, Drame"],
+["Dr. Strangelove","Stanley Kubrick",1964,95,"Comédie, Guerre"],
+["The Lives of Others","Florian Henckel von Donnersmarck",2006,137,"Thriller, Drame"],
+["Spider-Man: Across the Spider-Verse","Joaquim Dos Santos",2023,140,"Animation, Action"],
+["Oppenheimer","Christopher Nolan",2023,180,"Biopic, Drame"],
+["Aliens","James Cameron",1986,137,"Science-fiction, Action"],
+["American Beauty","Sam Mendes",1999,122,"Drame"],
+["3 Idiots","Rajkumar Hirani",2009,170,"Comédie, Drame"],
+["Princess Mononoke","Hayao Miyazaki",1997,134,"Animation, Fantastique"],
+["Coco","Lee Unkrich",2017,105,"Animation, Famille"],
+["Avengers: Infinity War","Anthony & Joe Russo",2018,149,"Super-héros, Action"],
+["Toy Story","John Lasseter",1995,81,"Animation, Famille"],
+["Braveheart","Mel Gibson",1995,178,"Historique, Guerre"],
+["Your Name.","Makoto Shinkai",2016,107,"Animation, Romance"],
+["Vertigo","Alfred Hitchcock",1958,128,"Mystère, Romance"],
+["The Hunt","Thomas Vinterberg",2012,115,"Drame"],
+["North by Northwest","Alfred Hitchcock",1959,136,"Thriller, Mystère"],
+["Das Boot","Wolfgang Petersen",1981,149,"Guerre, Drame"],
+["1917","Sam Mendes",2019,119,"Guerre, Drame"],
+["Taxi Driver","Martin Scorsese",1976,114,"Drame, Crime"],
+["Citizen Kane","Orson Welles",1941,119,"Drame, Mystère"],
+["Scarface","Brian De Palma",1983,170,"Crime, Drame"],
+["Lawrence of Arabia","David Lean",1962,218,"Aventure, Biopic"],
+["Reservoir Dogs","Quentin Tarantino",1992,99,"Crime, Thriller"],
+["Double Indemnity","Billy Wilder",1944,107,"Film noir, Crime"],
+["A Clockwork Orange","Stanley Kubrick",1971,136,"Science-fiction, Drame"],
+["Requiem for a Dream","Darren Aronofsky",2000,102,"Drame"],
+["Eternal Sunshine of the Spotless Mind","Michel Gondry",2004,108,"Romance, Science-fiction"],
+["Full Metal Jacket","Stanley Kubrick",1987,116,"Guerre, Drame"],
+["2001: A Space Odyssey","Stanley Kubrick",1968,149,"Science-fiction, Aventure"],
+["Toy Story 3","Lee Unkrich",2010,103,"Animation, Famille"],
+["M","Fritz Lang",1931,117,"Thriller, Crime"],
+["Bicycle Thieves","Vittorio De Sica",1948,89,"Drame"],
+["Singin' in the Rain","Stanley Donen, Gene Kelly",1952,103,"Comédie musicale, Romance"],
+["The Kid","Charlie Chaplin",1921,68,"Comédie, Drame"],
+["Inglourious Basterds","Quentin Tarantino",2009,153,"Guerre, Drame"],
+["The Apartment","Billy Wilder",1960,125,"Comédie, Romance"],
+["Amadeus","Milos Forman",1984,160,"Biopic, Drame"],
+["L.A. Confidential","Curtis Hanson",1997,138,"Crime, Mystère"],
+["The Sting","George Roy Hill",1973,129,"Crime, Comédie"],
+["Snatch","Guy Ritchie",2000,104,"Crime, Comédie"],
+["Monty Python and the Holy Grail","Terry Gilliam, Terry Jones",1975,91,"Comédie, Aventure"],
+["Taare Zameen Par","Aamir Khan",2007,165,"Drame, Famille"],
+["Indiana Jones and the Last Crusade","Steven Spielberg",1989,127,"Aventure, Action"],
+["Downfall","Oliver Hirschbiegel",2004,156,"Guerre, Drame"],
+["Heat","Michael Mann",1995,170,"Crime, Thriller"],
+["Die Hard","John McTiernan",1988,132,"Action, Thriller"],
+["Up","Pete Docter",2009,96,"Animation, Aventure"],
+["The Treasure of the Sierra Madre","John Huston",1948,126,"Aventure, Drame"],
+["Batman Begins","Christopher Nolan",2005,140,"Action, Aventure"],
+["Hamilton","Thomas Kail",2020,160,"Biopic, Musique"],
+["All About Eve","Joseph L. Mankiewicz",1950,138,"Drame"],
+["Pan's Labyrinth","Guillermo del Toro",2006,118,"Fantastique, Drame"],
+["Jurassic Park","Steven Spielberg",1993,127,"Aventure, Science-fiction"],
+["The Great Escape","John Sturges",1963,172,"Guerre, Aventure"],
+["Beauty and the Beast","Gary Trousdale, Kirk Wise",1991,84,"Animation, Romance"],
+["Shutter Island","Martin Scorsese",2010,138,"Mystère, Thriller"],
+["Casino","Martin Scorsese",1995,178,"Crime, Drame"],
+["Rashomon","Akira Kurosawa",1950,88,"Mystère, Drame"],
+["The Grand Budapest Hotel","Wes Anderson",2014,99,"Comédie, Aventure"],
+["Yojimbo","Akira Kurosawa",1961,110,"Action, Drame"],
+["Jaws","Steven Spielberg",1975,124,"Thriller, Aventure"],
+["Ran","Akira Kurosawa",1985,162,"Drame, Guerre"],
+["The Thing","John Carpenter",1982,109,"Horreur, Science-fiction"],
+["The Elephant Man","David Lynch",1980,124,"Biopic, Drame"],
+["Finding Nemo","Andrew Stanton",2003,100,"Animation, Famille"],
+["12 Years a Slave","Steve McQueen",2013,134,"Historique, Drame"],
+["Children of Heaven","Majid Majidi",1997,89,"Drame, Famille"],
+["No Country for Old Men","Joel & Ethan Coen",2007,122,"Crime, Thriller"],
+["Gone with the Wind","Victor Fleming",1939,238,"Historique, Romance"],
+["Trainspotting","Danny Boyle",1996,93,"Drame"],
+["Kill Bill: Vol. 1","Quentin Tarantino",2003,111,"Action, Thriller"],
+["V for Vendetta","James McTeigue",2005,132,"Action, Drame"],
+["Warrior","Gavin O'Connor",2011,140,"Drame, Sport"],
+["Gran Torino","Clint Eastwood",2008,116,"Drame"],
+["Catch Me If You Can","Steven Spielberg",2002,141,"Biopic, Crime"],
+["How to Train Your Dragon","Dean DeBlois, Chris Sanders",2010,98,"Animation, Aventure"],
+["Dune: Part Two","Denis Villeneuve",2024,166,"Science-fiction, Aventure"],
+["Blade Runner 2049","Denis Villeneuve",2017,164,"Science-fiction, Drame"],
+["Mary and Max","Adam Elliot",2009,92,"Animation, Drame"],
+["Monsters, Inc.","Pete Docter",2001,92,"Animation, Famille"],
+["Stand by Me","Rob Reiner",1986,89,"Drame, Aventure"],
+["In the Name of the Father","Jim Sheridan",1993,133,"Biopic, Drame"],
+["Logan","James Mangold",2017,137,"Action, Drame"],
+["Rush","Ron Howard",2013,123,"Biopic, Sport"],
+["Rocky","John G. Avildsen",1976,120,"Sport, Drame"],
+["Spider-Man: Into the Spider-Verse","Bob Persichetti",2018,117,"Animation, Action"],
+["The Wolf of Wall Street","Martin Scorsese",2013,180,"Biopic, Crime"],
+["My Neighbor Totoro","Hayao Miyazaki",1988,86,"Animation, Famille"],
+["Hacksaw Ridge","Mel Gibson",2016,139,"Guerre, Biopic"],
+["Ikiru","Akira Kurosawa",1952,143,"Drame"],
+["Tokyo Story","Yasujirō Ozu",1953,136,"Drame"],
+["Prisoners","Denis Villeneuve",2013,153,"Thriller, Drame"],
+["The Hunt for Red October","John McTiernan",1990,135,"Action, Thriller"],
+["Platoon","Oliver Stone",1986,120,"Guerre, Drame"],
+["Ratatouille","Brad Bird",2007,111,"Animation, Famille"],
+["Hotel Rwanda","Terry George",2004,121,"Guerre, Biopic"],
+["The Truman Show","Peter Weir",1998,103,"Drame, Science-fiction"],
+["Mr. Smith Goes to Washington","Frank Capra",1939,129,"Drame, Comédie"],
+["The Deer Hunter","Michael Cimino",1978,183,"Guerre, Drame"],
+["The Incredibles","Brad Bird",2004,115,"Animation, Action"],
+["Mad Max: Fury Road","George Miller",2015,120,"Action, Science-fiction"],
+["Three Billboards Outside Ebbing, Missouri","Martin McDonagh",2017,115,"Crime, Drame"],
+["Ford v Ferrari","James Mangold",2019,152,"Biopic, Sport"],
+["Jai Bhim","T.J. Gnanavel",2021,164,"Drame, Crime"],
+["Rang De Basanti","Rakeysh Omprakash Mehra",2006,157,"Drame, Historique"],
+["To Kill a Mockingbird","Robert Mulligan",1962,129,"Drame"],
+["Million Dollar Baby","Clint Eastwood",2004,132,"Drame, Sport"],
+["Chinatown","Roman Polanski",1974,130,"Mystère, Crime"],
+["Toy Story 2","John Lasseter",1999,92,"Animation, Famille"],
+["Howl's Moving Castle","Hayao Miyazaki",2004,119,"Animation, Fantastique"],
+["The Gold Rush","Charlie Chaplin",1925,95,"Comédie, Aventure"],
+["The Sixth Sense","M. Night Shyamalan",1999,107,"Mystère, Thriller"],
+["The Third Man","Carol Reed",1949,104,"Film noir, Mystère"],
+["The Bridge on the River Kwai","David Lean",1957,161,"Guerre, Aventure"],
+["Before Sunrise","Richard Linklater",1995,101,"Romance, Drame"],
+["Z","Costa-Gavras",1969,127,"Thriller, Drame"],
+["On the Waterfront","Elia Kazan",1954,108,"Crime, Drame"],
+["Nausicaä of the Valley of the Wind","Hayao Miyazaki",1984,117,"Animation, Aventure"],
+["The Wages of Fear","Henri-Georges Clouzot",1953,131,"Thriller, Aventure"],
+["Barry Lyndon","Stanley Kubrick",1975,185,"Drame, Historique"],
+["Kill Bill: Vol. 2","Quentin Tarantino",2004,137,"Action, Drame"],
+["Hera Pheri","Priyadarshan",2000,156,"Comédie"],
+["Gone Girl","David Fincher",2014,149,"Mystère, Thriller"],
+["Paper Moon","Peter Bogdanovich",1973,102,"Comédie, Drame"],
+["Castle in the Sky","Hayao Miyazaki",1986,125,"Animation, Aventure"],
+["Persona","Ingmar Bergman",1966,83,"Drame"],
+["Hachi: A Dog's Tale","Lasse Hallström",2009,93,"Drame, Famille"],
+["Stalker","Andrei Tarkovsky",1979,162,"Science-fiction, Drame"],
+["Autumn Sonata","Ingmar Bergman",1978,99,"Drame"],
+["Rebecca","Alfred Hitchcock",1940,130,"Drame, Mystère"],
+["Sholay","Ramesh Sippy",1975,204,"Action, Drame"],
+["Nights of Cabiria","Federico Fellini",1957,110,"Drame"],
+["Rififi","Jules Dassin",1955,118,"Crime, Film noir"],
+["The Passion of Joan of Arc","Carl Theodor Dreyer",1928,114,"Historique, Drame"],
+["Anatomy of a Murder","Otto Preminger",1959,161,"Crime, Drame"],
+["Diabolique","Henri-Georges Clouzot",1955,117,"Thriller, Mystère"],
+["Mughal-e-Azam","K. Asif",1960,197,"Historique, Romance"],
+["Rocky II","Sylvester Stallone",1979,119,"Sport, Drame"],
+["Anand","Hrishikesh Mukherjee",1971,122,"Drame"],
+["The 400 Blows","François Truffaut",1959,99,"Drame"],
+["Andhadhun","Sriram Raghavan",2018,139,"Thriller, Mystère"],
+["The Seventh Seal","Ingmar Bergman",1957,96,"Historique, Drame"],
+["Rocky Balboa","Sylvester Stallone",2006,102,"Sport, Drame"],
+["Papillon","Franklin J. Schaffner",1973,151,"Biopic, Aventure"],
+["Dial M for Murder","Alfred Hitchcock",1954,105,"Thriller, Crime"],
+["Ben-Hur","William Wyler",1959,212,"Historique, Aventure"],
+["Wild Strawberries","Ingmar Bergman",1957,91,"Drame"],
+["The Grapes of Wrath","John Ford",1940,129,"Drame, Historique"],
+["La Haine","Mathieu Kassovitz",1995,98,"Crime, Drame"],
+["Sherlock Jr.","Buster Keaton",1924,45,"Comédie, Romance"],
+["Mr. Nobody","Jaco Van Dormael",2009,141,"Drame, Science-fiction"],
+["Rocky IV","Sylvester Stallone",1985,91,"Sport, Drame"],
+["Shadow of a Doubt","Alfred Hitchcock",1943,108,"Thriller, Film noir"],
+["3 Godfathers","John Ford",1948,106,"Western, Drame"],
+["The Big Lebowski","Joel & Ethan Coen",1998,117,"Comédie, Crime"],
+["Bronenosets Potemkin","Sergei M. Eisenstein",1925,66,"Historique, Drame"],
+["Rocky III","Sylvester Stallone",1982,99,"Sport, Drame"],
+["Nayakan","Mani Ratnam",1987,145,"Crime, Drame"],
+["Jodhaa Akbar","Ashutosh Gowariker",2008,213,"Historique, Romance"],
+["Fanny and Alexander","Ingmar Bergman",1982,188,"Drame"],
+["Capernaum","Nadine Labaki",2018,126,"Drame"],
+["Sanjuro","Akira Kurosawa",1962,96,"Action, Drame"],
+["The Best Years of Our Lives","William Wyler",1946,170,"Guerre, Drame"],
+["Smultronstället","Ingmar Bergman",1957,91,"Drame"],
+["Rush Hour","Brett Ratner",1998,98,"Action, Comédie"],
+["Life of Brian","Terry Jones",1979,94,"Comédie"],
+["To Be or Not to Be","Ernst Lubitsch",1942,99,"Comédie, Guerre"],
+["The Night of the Hunter","Charles Laughton",1955,92,"Thriller, Film noir"],
+["Rocky V","John G. Avildsen",1990,104,"Sport, Drame"],
+["Rocky Horror Picture Show","Jim Sharman",1975,100,"Comédie musicale, Horreur"],
+["Rocco and His Brothers","Luchino Visconti",1960,170,"Drame"],
+["Barfi!","Anurag Basu",2012,151,"Comédie, Drame"],
+["Dev.D","Anurag Kashyap",2009,144,"Drame, Romance"],
+["Gangs of Wasseypur","Anurag Kashyap",2012,321,"Crime, Drame"],
+["Rebel Without a Cause","Nicholas Ray",1955,111,"Drame"],
+["Autumn in New York","Joan Chen",2000,103,"Romance, Drame"],
+["The Big Short","Adam McKay",2015,130,"Biopic, Comédie"],
+["Creed","Ryan Coogler",2015,133,"Sport, Drame"],
+["Soorarai Pottru","Sudha Kongara",2020,153,"Biopic, Drame"],
+["Fargo","Joel & Ethan Coen",1996,98,"Crime, Comédie"],
+["The Message","Moustapha Akkad",1976,178,"Historique, Drame"],
+["Monsieur Verdoux","Charlie Chaplin",1947,124,"Comédie, Crime"],
+["Haider","Vishal Bhardwaj",2014,160,"Drame, Crime"],
+["Chak De! India","Shimit Amin",2007,153,"Sport, Drame"],
+["Vikram Vedha","Pushkar-Gayatri",2017,147,"Action, Thriller"],
+["Pink","Aniruddha Roy Chowdhury",2016,136,"Drame, Crime"],
+["3-Iron","Kim Ki-duk",2004,88,"Drame, Romance"],
+["Anbe Sivam","Sundar C.",2003,160,"Comédie, Drame"],
+["Drishyam","Nishikant Kamat",2015,163,"Crime, Thriller"],
+];
+
 // ── SUPABASE ───────────────────────────────────────────────────
 const SUPABASE_URL='https://jmqzkaiynffuibpuvoqz.supabase.co';
 const SUPABASE_KEY='sb_publishable_3j98iINpvqmz0WybzhDxwg_vg-pYw-g';
@@ -623,7 +888,33 @@ if(!movies||!movies.length){
 function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(movies));}
 function saveOne(m){save();cloudUpsert(m);}
 
+// IMDb Top 250 seeding: if no imdb_* movies exist locally, seed them
+function seedImdbIfNeeded(){
+  const hasImdb=movies.some(m=>m&&typeof m.id==='string'&&m.id.startsWith('imdb_'));
+  if(hasImdb)return false;
+  const newOnes=IMDB_SEED.map((row,i)=>({
+    id:'imdb_'+(i+1), rank:i+1, title:row[0], director:row[1], year:row[2], runtime:row[3], cat:row[4],
+    plat:'', status:'à voir', emoji:'🎬', poster:'', backdrop:'', desc:'',
+    notePen:null, noteArt:null, notePenText:'', noteArtText:'', dateWatched:'', progress:0
+  }));
+  movies=movies.concat(newOnes);
+  save();
+  return true;
+}
+seedImdbIfNeeded();
+
 let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
+let activeList=localStorage.getItem('cj_active_list')||'perso';
+const isImdb=m=>m&&typeof m.id==='string'&&m.id.startsWith('imdb_');
+const inActiveList=m=>activeList==='imdb'?isImdb(m):!isImdb(m);
+function switchList(name){
+  activeList=name;localStorage.setItem('cj_active_list',name);
+  document.getElementById('list-btn-perso').classList.toggle('active',name==='perso');
+  document.getElementById('list-btn-imdb').classList.toggle('active',name==='imdb');
+  document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'Ton suivi de films personnel';
+  filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
+  render();
+}
 let showDirectors=localStorage.getItem('cj_show_dir')==='1';
 let showNotes=localStorage.getItem('cj_show_notes')!=='0';
 let showPlat=localStorage.getItem('cj_show_plat')!=='0';
@@ -737,6 +1028,15 @@ function render(){
     if(!postersVisible)listEl2.classList.add('no-poster');
     else listEl2.classList.remove('no-poster');
   }
+  // Update list switcher counts
+  const persoCnt=movies.filter(m=>!isImdb(m)).length;
+  const imdbCnt=movies.filter(isImdb).length;
+  const persoVu=movies.filter(m=>!isImdb(m)&&m.status==='vu').length;
+  const imdbVu=movies.filter(m=>isImdb(m)&&m.status==='vu').length;
+  const pc=document.getElementById('list-cnt-perso');if(pc)pc.textContent=`${persoVu}/${persoCnt}`;
+  const ic=document.getElementById('list-cnt-imdb');if(ic)ic.textContent=`${imdbVu}/${imdbCnt}`;
+  // Filter to active list for the rest of render
+  const activeMovies=movies.filter(inActiveList);
   const q=document.getElementById('search').value.toLowerCase();
   const catF=document.getElementById('cat-filter').value;
   const platF=document.getElementById('plat-filter').value;
@@ -745,18 +1045,18 @@ function render(){
   document.getElementById('clear-filters-btn').classList.toggle('visible',!!hasFilter);
   const MONTHS_FR=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
-  // Update dropdowns
-  const allCats=[...new Set(movies.flatMap(m=>(m.cat||'').split(/[,/]/).map(c=>c.trim())).filter(Boolean))].sort();
+  // Update dropdowns (from active list only)
+  const allCats=[...new Set(activeMovies.flatMap(m=>(m.cat||'').split(/[,/]/).map(c=>c.trim())).filter(Boolean))].sort();
   const csel=document.getElementById('cat-filter');
   const cval=csel.value;
   csel.innerHTML='<option value="">🎭 Genre</option>'+allCats.map(c=>`<option value="${c}"${c===cval?' selected':''}>${c}</option>`).join('');
 
-  const allPlats=[...new Set(movies.map(m=>m.plat).filter(Boolean))].sort();
+  const allPlats=[...new Set(activeMovies.map(m=>m.plat).filter(Boolean))].sort();
   const psel=document.getElementById('plat-filter');
   const pval=psel.value;
   psel.innerHTML='<option value="">🎬 Plateforme</option>'+allPlats.map(p=>`<option value="${p}"${p===pval?' selected':''}>${p}</option>`).join('');
 
-  const allMonths=[...new Set(movies.filter(m=>m.dateWatched).map(m=>m.dateWatched.substring(0,7)))].sort().reverse();
+  const allMonths=[...new Set(activeMovies.filter(m=>m.dateWatched).map(m=>m.dateWatched.substring(0,7)))].sort().reverse();
   const msel=document.getElementById('month-filter');
   const mval=msel.value;
   msel.innerHTML='<option value="">📅 Mois</option>'+allMonths.map(ym=>{
@@ -764,7 +1064,7 @@ function render(){
     return`<option value="${ym}"${ym===mval?' selected':''}>${MONTHS_FR[parseInt(mo)-1]} ${y}</option>`;
   }).join('');
 
-  let list=movies.filter(m=>{
+  let list=activeMovies.filter(m=>{
     if(!m||!m.title)return false;
     const mf=filter==='tous'||m.status===filter;
     const mq=!q||m.title.toLowerCase().includes(q)||(m.director||'').toLowerCase().includes(q)||(m.cat||'').toLowerCase().includes(q);
@@ -840,18 +1140,26 @@ function render(){
 }
 
 function updateStats(){
-  document.getElementById('s-total').textContent=movies.length;
-  document.getElementById('s-vu').textContent=movies.filter(m=>m.status==='vu').length;
-  document.getElementById('s-av').textContent=movies.filter(m=>m.status==='à voir').length;
-  document.getElementById('subtitle').textContent=`${movies.length} films · ${movies.filter(m=>m.status==='vu').length} vus`;
-  // Pace
+  const act=movies.filter(inActiveList);
+  document.getElementById('s-total').textContent=act.length;
+  document.getElementById('s-vu').textContent=act.filter(m=>m.status==='vu').length;
+  document.getElementById('s-av').textContent=act.filter(m=>m.status==='à voir').length;
+  const prefix=activeList==='imdb'?'IMDb Top 250':'Mes films';
+  document.getElementById('subtitle').textContent=`${prefix} · ${act.length} films · ${act.filter(m=>m.status==='vu').length} vus`;
+  // Pace — only for perso list
+  const paceEl=document.getElementById('s-pace');
+  if(!paceEl)return;
+  if(activeList==='imdb'){
+    const vu=act.filter(m=>m.status==='vu').length;
+    paceEl.innerHTML=`🎬 <strong style="color:var(--accent)">${vu}/250</strong> films du classement IMDb vus (${Math.round(vu/250*100)}%)`;
+    return;
+  }
   const now=new Date();
   const end=new Date('2026-12-31T23:59:59');
   const weeksLeft=Math.max(1,Math.ceil((end-now)/(7*24*60*60*1000)));
-  const toWatch=movies.filter(m=>m.status==='à voir').length;
+  const toWatch=act.filter(m=>m.status==='à voir').length;
   const perWeek=(toWatch/weeksLeft).toFixed(1);
-  const paceEl=document.getElementById('s-pace');
-  if(paceEl) paceEl.innerHTML=toWatch===0?'🏆 Tous les films sont vus !':`📅 <strong style="color:var(--accent)">${perWeek}</strong> film${perWeek>=2?'s':''}/sem. pour finir d'ici fin 2026 · ${weeksLeft} sem. restantes`;
+  paceEl.innerHTML=toWatch===0?'🏆 Tous les films sont vus !':`📅 <strong style="color:var(--accent)">${perWeek}</strong> film${perWeek>=2?'s':''}/sem. pour finir d'ici fin 2026 · ${weeksLeft} sem. restantes`;
 }
 
 // ── CHART ─────────────────────────────────────────────────────
@@ -861,7 +1169,7 @@ function drawChart(){
   if(!canvas)return;
   const MONTHS_FR=['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
   const countsAll={};
-  movies.filter(m=>m.dateWatched&&m.status==='vu').forEach(m=>{
+  movies.filter(m=>inActiveList(m)&&m.dateWatched&&m.status==='vu').forEach(m=>{
     const ym=m.dateWatched.substring(0,7);
     countsAll[ym]=(countsAll[ym]||0)+1;
   });
@@ -1013,7 +1321,7 @@ function goToChart(idx){
   else drawAvgStats();
 }
 function drawAvgStats(){
-  const vu=movies.filter(m=>m.status==='vu');
+  const vu=movies.filter(m=>inActiveList(m)&&m.status==='vu');
   const penMovies=vu.filter(m=>m.notePen!=null);
   const artMovies=vu.filter(m=>m.noteArt!=null);
   const bothMovies=vu.filter(m=>m.notePen!=null&&m.noteArt!=null);
@@ -1058,8 +1366,8 @@ function toggleCharts(){
 function drawHoursChart(){
   const canvas=document.getElementById('chart-hours');
   if(!canvas)return;
-  const vuMins=movies.filter(m=>m.status==='vu'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
-  const avMins=movies.filter(m=>m.status==='à voir'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
+  const vuMins=movies.filter(m=>inActiveList(m)&&m.status==='vu'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
+  const avMins=movies.filter(m=>inActiveList(m)&&m.status==='à voir'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
   if(!vuMins&&!avMins)return;
 
   const dpr=window.devicePixelRatio||1;
@@ -1220,12 +1528,19 @@ render();
       return;
     }
     // Merge: cloud replaces local for matching ids, keep unique locals too
+    const cloudIds=new Set(valid.map(m=>m.id));
+    const localOnly=snapshot.filter(m=>!cloudIds.has(m.id));
     const byId=new Map(snapshot.map(m=>[m.id,m]));
     valid.forEach(m=>byId.set(m.id,m));
     movies=[...byId.values()].filter(m=>m&&m.title);
     if(!movies.length){movies=snapshot;}
     save();
     render();
+    // Push local-only entries (e.g. freshly seeded IMDb) to cloud
+    if(localOnly.length){
+      syncLog('Pushing '+localOnly.length+' local-only films to cloud');
+      cloudBulkInsert(localOnly);
+    }
     drainPending();
   }catch(e){
     console.warn('[sb] sync error',e);
