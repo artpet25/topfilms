@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v29 · IMDb Top 250</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v30 · hydrate IMDb</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -288,6 +288,9 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 <div class="list-switcher">
   <button id="list-btn-perso" class="list-switch-btn active" onclick="switchList('perso')">📚 Mes Films <span class="list-switch-count" id="list-cnt-perso"></span></button>
   <button id="list-btn-imdb" class="list-switch-btn" onclick="switchList('imdb')">⭐ Top 250 IMDb <span class="list-switch-count" id="list-cnt-imdb"></span></button>
+</div>
+<div id="hydrate-wrap" style="padding:6px 20px 0;display:none;">
+  <button id="hydrate-btn" onclick="runHydrate()" style="width:100%;padding:8px;border-radius:12px;border:1px dashed var(--border-h);background:var(--surface);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;">🔄 Reprendre mes données</button>
 </div>
 
 <div class="stats-block">
@@ -901,7 +904,59 @@ function seedImdbIfNeeded(){
   save();
   return true;
 }
-seedImdbIfNeeded();
+const seededImdbThisBoot=seedImdbIfNeeded();
+
+// Normalize title for matching (lowercase, strip accents, strip punctuation)
+function normTitle(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+
+// Copy user data (status, notes, dateWatched, plat, poster) from perso films to matching IMDb entries
+// Returns the list of changed IMDb films so caller can push them to cloud.
+function hydrateImdbFromPerso(){
+  const persoByTitle=new Map();
+  movies.filter(m=>!isImdb(m)&&m.title).forEach(m=>{
+    const k=normTitle(m.title);
+    const existing=persoByTitle.get(k);
+    // Prefer the "vu" one, or the one with more data
+    const score=(x)=>(x.status==='vu'?10:0)+(x.notePen!=null?1:0)+(x.noteArt!=null?1:0)+(x.dateWatched?1:0);
+    if(!existing||score(m)>score(existing))persoByTitle.set(k,m);
+  });
+  const changed=[];
+  movies.forEach(m=>{
+    if(!isImdb(m)||!m.title)return;
+    const match=persoByTitle.get(normTitle(m.title));
+    if(!match)return;
+    // Only copy fields that improve the IMDb entry — never downgrade a "vu" IMDb back
+    let didChange=false;
+    if(match.status==='vu'&&m.status!=='vu'){m.status='vu';didChange=true;}
+    if(match.notePen!=null&&m.notePen==null){m.notePen=match.notePen;didChange=true;}
+    if(match.noteArt!=null&&m.noteArt==null){m.noteArt=match.noteArt;didChange=true;}
+    if(match.notePenText&&!m.notePenText){m.notePenText=match.notePenText;didChange=true;}
+    if(match.noteArtText&&!m.noteArtText){m.noteArtText=match.noteArtText;didChange=true;}
+    if(match.dateWatched&&!m.dateWatched){m.dateWatched=match.dateWatched;didChange=true;}
+    if(match.plat&&!m.plat){m.plat=match.plat;didChange=true;}
+    if(match.poster&&!m.poster){m.poster=match.poster;didChange=true;}
+    if(match.emoji&&match.emoji!=='🎬'&&m.emoji==='🎬'){m.emoji=match.emoji;didChange=true;}
+    if(didChange)changed.push(m);
+  });
+  if(changed.length){save();syncLog('IMDb hydraté depuis perso : '+changed.length+' films');}
+  return changed;
+}
+// Manual hydrate action — exposed as a button in UI. Pushes updated films to cloud.
+async function runHydrate(){
+  const btn=document.getElementById('hydrate-btn');
+  if(btn){btn.disabled=true;btn.textContent='⏳ En cours…';}
+  const changed=hydrateImdbFromPerso();
+  if(changed.length){
+    if(sb){await cloudBulkInsert(changed);}
+    render();
+    alert('✨ '+changed.length+' films IMDb mis à jour avec tes données perso (statut vu, notes, dates…)');
+  }else{
+    alert('Aucune correspondance supplémentaire trouvée entre tes films perso et la liste IMDb.');
+  }
+  if(btn){btn.disabled=false;btn.textContent='🔄 Reprendre mes données';}
+}
+// Auto-hydrate on fresh seed
+if(seededImdbThisBoot)hydrateImdbFromPerso();
 
 let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
 let activeList=localStorage.getItem('cj_active_list')||'perso';
@@ -912,6 +967,7 @@ function switchList(name){
   document.getElementById('list-btn-perso').classList.toggle('active',name==='perso');
   document.getElementById('list-btn-imdb').classList.toggle('active',name==='imdb');
   document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'Ton suivi de films personnel';
+  const hw=document.getElementById('hydrate-wrap');if(hw)hw.style.display=name==='imdb'?'block':'none';
   filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
   render();
 }
@@ -1552,6 +1608,8 @@ render();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)drainPending();});
 window.addEventListener('online',drainPending);
 updateBadgePending();
+// Restore saved active list tab
+if(activeList==='imdb')switchList('imdb');
 (function(){
   const btns=[...document.querySelectorAll('.sort-btn')];
   if(showDirectors){document.body.classList.add('show-dir');const b=btns.find(x=>x.textContent.includes('🎥'));if(b)b.classList.add('active');}
