@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v42 · titres EN</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v43 · hydrate fallback</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -1055,11 +1055,13 @@ function hydrateImdbFromPerso(){
     if(!existing||score(m)>score(existing))persoByTitle.set(k,m);
   });
   const changed=[];
+  let matches=0, persoFilled=0, imdbFilled=0;
   movies.forEach(m=>{
     if(!isImdb(m)||!m.title)return;
     // Try the displayed title first, then the original English title for IMDb entries we translated
     const match=persoByTitle.get(normTitle(m.title))||(m.titleEn&&persoByTitle.get(normTitle(m.titleEn)));
     if(!match)return;
+    matches++;
     // Only copy fields that improve the IMDb entry — never downgrade a "vu" IMDb back
     let didChange=false;
     if(match.status==='vu'&&m.status!=='vu'){m.status='vu';didChange=true;}
@@ -1072,11 +1074,18 @@ function hydrateImdbFromPerso(){
     if(match.poster&&!m.poster){m.poster=match.poster;didChange=true;}
     if(match.emoji&&match.emoji!=='🎬'&&m.emoji==='🎬'){m.emoji=match.emoji;didChange=true;}
     if(match.country&&!m.country){m.country=match.country;didChange=true;}
-    if(didChange)changed.push(m);
-    // Reverse hydrate — fill the perso side's country from IMDb (IMDb has it seeded, perso usually doesn't)
-    if(m.country&&!match.country){match.country=m.country;changed.push(match);}
+    if(didChange){imdbFilled++;changed.push(m);}
+    // Reverse hydrate — fill perso from IMDb. Country / desc fall back to the seed arrays so this works
+    // even on the first boot when the cloud copy of the IMDb row hasn't been enriched yet.
+    const idx=parseInt(m.id.slice(5))-1;
+    const imdbCountry=m.country||IMDB_COUNTRIES[idx]||'';
+    const imdbDesc=m.desc||IMDB_DESCRIPTIONS[idx]||'';
+    let revChange=false;
+    if(imdbCountry&&!match.country){match.country=imdbCountry;revChange=true;}
+    if(imdbDesc&&!match.desc){match.desc=imdbDesc;revChange=true;}
+    if(revChange){persoFilled++;changed.push(match);}
   });
-  if(changed.length){save();syncLog('IMDb hydraté depuis perso : '+changed.length+' films');}
+  if(changed.length||matches){save();syncLog('Hydrate : '+matches+' matchs, '+imdbFilled+' IMDb enrichis, '+persoFilled+' perso enrichis');}
   return changed;
 }
 // Auto-hydrate on fresh seed (before cloud fetch so push includes hydrated data)
