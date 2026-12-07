@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v35 · miroir 100↔250</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v36 · nationalité</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -314,6 +314,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       <button id="chart-tab-0" class="chart-tab-btn" onclick="goToChart(0)" style="background:var(--accent);color:#0c0c12;border-color:var(--accent);font-weight:600;">📅 Par mois</button>
       <button id="chart-tab-1" class="chart-tab-btn" onclick="goToChart(1)">⏱ Heures</button>
       <button id="chart-tab-2" class="chart-tab-btn" onclick="goToChart(2)">⭐ Notes</button>
+      <button id="chart-tab-3" class="chart-tab-btn" onclick="goToChart(3)">🌍 Pays</button>
     </div>
     <div id="chart-slide-0">
       <div class="chart-card">
@@ -335,6 +336,12 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       <div class="chart-card">
         <div class="chart-title">Notes moyennes</div>
         <div id="avg-stats" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:12px 0 4px;"></div>
+      </div>
+    </div>
+    <div id="chart-slide-3" style="display:none;">
+      <div class="chart-card">
+        <div class="chart-title">Pays — films vus</div>
+        <div id="country-stats" style="display:flex;flex-direction:column;gap:8px;padding:8px 0;"></div>
       </div>
     </div>
   </div>
@@ -432,6 +439,26 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div class="two-col">
       <div class="field"><label>Catégorie</label><input type="text" id="f-cat" placeholder="Drame, Thriller"></div>
       <div class="field"><label>Plateforme</label><input type="text" id="f-plat" placeholder="Netflix"></div>
+    </div>
+    <div class="field"><label>Pays 🌍</label>
+      <select id="f-country" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;-webkit-appearance:none;">
+        <option value="">—</option>
+        <option value="US">🇺🇸 États-Unis</option><option value="GB">🇬🇧 Royaume-Uni</option>
+        <option value="FR">🇫🇷 France</option><option value="IT">🇮🇹 Italie</option>
+        <option value="JP">🇯🇵 Japon</option><option value="KR">🇰🇷 Corée du Sud</option>
+        <option value="DE">🇩🇪 Allemagne</option><option value="IN">🇮🇳 Inde</option>
+        <option value="ES">🇪🇸 Espagne</option><option value="DK">🇩🇰 Danemark</option>
+        <option value="SE">🇸🇪 Suède</option><option value="RU">🇷🇺 Russie</option>
+        <option value="CN">🇨🇳 Chine</option><option value="HK">🇭🇰 Hong Kong</option>
+        <option value="TW">🇹🇼 Taiwan</option><option value="BR">🇧🇷 Brésil</option>
+        <option value="MX">🇲🇽 Mexique</option><option value="AR">🇦🇷 Argentine</option>
+        <option value="IR">🇮🇷 Iran</option><option value="TR">🇹🇷 Turquie</option>
+        <option value="LB">🇱🇧 Liban</option><option value="PL">🇵🇱 Pologne</option>
+        <option value="CA">🇨🇦 Canada</option><option value="AU">🇦🇺 Australie</option>
+        <option value="NZ">🇳🇿 Nouvelle-Zélande</option><option value="IE">🇮🇪 Irlande</option>
+        <option value="NL">🇳🇱 Pays-Bas</option><option value="CH">🇨🇭 Suisse</option>
+        <option value="AT">🇦🇹 Autriche</option><option value="BE">🇧🇪 Belgique</option>
+      </select>
     </div>
     <div class="field"><label>Synopsis</label><textarea id="f-desc" placeholder="(optionnel)"></textarea></div>
     <input type="hidden" id="f-poster" value="">
@@ -844,6 +871,8 @@ const IMDB_SEED=[
 ["Anbe Sivam","Sundar C.",2003,160,"Comédie, Drame"],
 ["Drishyam","Nishikant Kamat",2015,163,"Crime, Thriller"],
 ];
+// Nationality for each IMDb seed entry, indexed by rank-1. 2-letter ISO code.
+const IMDB_COUNTRIES=["US","US","US","US","US","US","NZ","US","NZ","IT","US","US","US","NZ","US","US","US","US","US","US","US","JP","US","US","BR","IT","US","US","US","US","JP","FR","US","FR","KR","US","US","US","US","US","US","US","US","JP","US","IT","IT","US","US","US","US","US","US","US","US","US","US","US","US","US","US","US","US","DE","US","US","US","US","IN","JP","US","US","US","US","JP","US","DK","US","DE","GB","US","US","US","GB","US","US","GB","US","US","US","US","US","DE","IT","US","US","US","US","US","US","US","GB","GB","IN","US","DE","US","US","US","US","US","US","US","ES","US","US","US","US","US","JP","US","JP","US","JP","US","US","US","US","IR","US","US","GB","US","US","US","US","US","US","US","US","AU","US","US","IE","US","GB","US","US","US","JP","US","JP","JP","US","US","US","US","US","US","US","US","US","AU","US","US","IN","IN","US","US","US","US","JP","US","US","GB","GB","US","FR","US","JP","FR","GB","US","IN","US","US","JP","SE","US","RU","SE","US","IN","IT","FR","FR","US","FR","IN","US","IN","FR","IN","SE","US","US","US","US","SE","US","FR","US","BE","US","US","US","US","RU","US","IN","IN","SE","LB","JP","US","SE","US","GB","US","US","US","GB","IT","IN","IN","IN","US","US","US","IN","US","GB","US","IN","IN","IN","IN","KR","IN","IN"];
 
 // ── SUPABASE ───────────────────────────────────────────────────
 const SUPABASE_URL='https://jmqzkaiynffuibpuvoqz.supabase.co';
@@ -853,7 +882,10 @@ window.__syncLog='';
 function setSyncBadge(state,txt){const el=document.getElementById('syncBadge');if(!el)return;const map={ok:['#d1f5d3','#0a7a1e','✅'],err:['#ffd7d7','#a10a0a','❌'],load:['#fff3cd','#7a5a0a','⏳'],warn:['#ffe4b5','#7a4a0a','⚠️']};const[bg,fg,ic]=map[state]||map.load;el.style.background=bg;el.style.color=fg;el.textContent=ic+' '+txt;}
 function syncLog(msg){window.__syncLog=new Date().toLocaleTimeString()+' '+msg+'\n'+(window.__syncLog||'').slice(0,2000);}
 if(!sb){setSyncBadge('err','SDK KO');syncLog('Supabase SDK non chargé');}else{setSyncBadge('load','init OK');syncLog('SDK initialisé');}
-const FIELD_MAP={dateWatched:'date_watched',desc:'description',notePen:'note_pen',noteArt:'note_art',notePenText:'note_pen_text',noteArtText:'note_art_text'};
+const FIELD_MAP={dateWatched:'date_watched',desc:'description',notePen:'note_pen',noteArt:'note_art',notePenText:'note_pen_text',noteArtText:'note_art_text',country:'country'};
+const COUNTRY_NAMES={US:'États-Unis',GB:'Royaume-Uni',FR:'France',IT:'Italie',JP:'Japon',KR:'Corée du Sud',DE:'Allemagne',IN:'Inde',ES:'Espagne',DK:'Danemark',SE:'Suède',RU:'Russie',CN:'Chine',HK:'Hong Kong',TW:'Taiwan',BR:'Brésil',MX:'Mexique',AR:'Argentine',IR:'Iran',TR:'Turquie',LB:'Liban',PL:'Pologne',CA:'Canada',AU:'Australie',NZ:'Nouvelle-Zélande',IE:'Irlande',NL:'Pays-Bas',CH:'Suisse',AT:'Autriche',BE:'Belgique'};
+function countryFlag(c){if(!c||c.length!==2)return '';const A=127397;return String.fromCodePoint(A+c.charCodeAt(0))+String.fromCodePoint(A+c.charCodeAt(1));}
+function countryLabel(c){return c?(countryFlag(c)+' '+(COUNTRY_NAMES[c]||c)):'';}
 const REV_MAP=Object.fromEntries(Object.entries(FIELD_MAP).map(([k,v])=>[v,k]));
 const NUM_FIELDS=new Set(['year','runtime','rank','progress','note_pen','note_art']);
 function toDb(m){const o={};for(const k in m){let v=m[k];let dk=k;if(k==='id'||['title','director','year','runtime','rank','cat','plat','status','emoji','poster','backdrop','progress'].includes(k))dk=k;else if(FIELD_MAP[k])dk=FIELD_MAP[k];else continue;if(NUM_FIELDS.has(dk)&&(v===''||v===undefined))v=null;o[dk]=v;}return o;}
@@ -906,6 +938,7 @@ function seedImdbIfNeeded(){
   if(hasImdb)return false;
   const newOnes=IMDB_SEED.map((row,i)=>({
     id:'imdb_'+(i+1), rank:i+1, title:row[0], director:row[1], year:row[2], runtime:row[3], cat:row[4],
+    country:IMDB_COUNTRIES[i]||'',
     plat:'', status:'à voir', emoji:'🎬', poster:'', backdrop:'', desc:'',
     notePen:null, noteArt:null, notePenText:'', noteArtText:'', dateWatched:'', progress:0
   }));
@@ -925,6 +958,18 @@ const IMDB_REMOVED_TITLES=new Set(['Autumn in New York']);
   save();
   // Delete from Supabase too, when we have a client
   try{if(typeof cloudDelete==='function'){toRemove.forEach(m=>cloudDelete(m.id));}}catch(e){}
+})();
+// Backfill country on existing IMDb entries that were seeded before v36
+(function backfillImdbCountry(){
+  const updated=[];
+  movies.forEach(m=>{
+    if(!isImdb(m)||m.country)return;
+    const idx=parseInt(m.id.slice(5))-1;
+    if(idx<0||idx>=IMDB_COUNTRIES.length)return;
+    const c=IMDB_COUNTRIES[idx];
+    if(c){m.country=c;updated.push(m);}
+  });
+  if(updated.length){save();syncLog('Backfill nationalité IMDb : '+updated.length+' films');try{if(typeof cloudBulkInsert==='function')cloudBulkInsert(updated);}catch(e){}}
 })();
 
 // Normalize title for matching (lowercase, strip accents, strip punctuation)
@@ -957,7 +1002,10 @@ function hydrateImdbFromPerso(){
     if(match.plat&&!m.plat){m.plat=match.plat;didChange=true;}
     if(match.poster&&!m.poster){m.poster=match.poster;didChange=true;}
     if(match.emoji&&match.emoji!=='🎬'&&m.emoji==='🎬'){m.emoji=match.emoji;didChange=true;}
+    if(match.country&&!m.country){m.country=match.country;didChange=true;}
     if(didChange)changed.push(m);
+    // Reverse hydrate — fill the perso side's country from IMDb (IMDb has it seeded, perso usually doesn't)
+    if(m.country&&!match.country){match.country=m.country;changed.push(match);}
   });
   if(changed.length){save();syncLog('IMDb hydraté depuis perso : '+changed.length+' films');}
   return changed;
@@ -1175,7 +1223,7 @@ function render(){
       ${m.rank?`<div class="rank-badge">#${m.rank}</div>`:''}
       ${poster}
       <div class="movie-info">
-        <div class="movie-title">${m.title}</div>
+        <div class="movie-title">${m.title}${m.country?' '+countryFlag(m.country):''}</div>
         ${m.director?`<div class="compact-director">🎥 ${m.director}</div>`:''}
         ${compactMeta}
         <div class="movie-sub">${[m.director,m.year].filter(Boolean).join(' · ')}</div>
@@ -1356,7 +1404,7 @@ function drawChart(){
 let currentChart=0;
 function goToChart(idx){
   currentChart=idx;
-  [0,1,2].forEach(i=>{
+  [0,1,2,3].forEach(i=>{
     const slide=document.getElementById('chart-slide-'+i);
     const tab=document.getElementById('chart-tab-'+i);
     if(slide) slide.style.display=i===idx?'block':'none';
@@ -1369,7 +1417,32 @@ function goToChart(idx){
   });
   if(idx===0) setTimeout(drawChart,50);
   else if(idx===1) setTimeout(drawHoursChart,50);
-  else drawAvgStats();
+  else if(idx===2) drawAvgStats();
+  else drawCountryStats();
+}
+function drawCountryStats(){
+  const el=document.getElementById('country-stats');
+  if(!el)return;
+  const act=movies.filter(m=>inActiveList(m)&&m.status==='vu'&&m.country);
+  if(!act.length){el.innerHTML='<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Aucun pays renseigné sur tes films vus.</div>';return;}
+  const counts={};
+  act.forEach(m=>{counts[m.country]=(counts[m.country]||0)+1;});
+  const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  const max=sorted[0][1];
+  const total=act.length;
+  el.innerHTML=`<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${total} films vus répartis sur ${sorted.length} pays</div>`+
+    sorted.map(([c,n])=>{
+      const pct=(n/max*100).toFixed(0);
+      const share=(n/total*100).toFixed(0);
+      return `<div style="display:flex;align-items:center;gap:10px;">
+        <div style="min-width:130px;font-size:13px;">${countryFlag(c)} ${COUNTRY_NAMES[c]||c}</div>
+        <div style="flex:1;background:var(--surface2);border-radius:6px;overflow:hidden;height:22px;position:relative;">
+          <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,var(--accent),#e8c97a);border-radius:6px;"></div>
+          <div style="position:absolute;left:8px;top:2px;font-size:11px;font-weight:700;color:#5a3f0a;line-height:18px;">${n}</div>
+          <div style="position:absolute;right:8px;top:2px;font-size:10px;color:var(--muted);line-height:18px;">${share}%</div>
+        </div>
+      </div>`;
+    }).join('');
 }
 function drawAvgStats(){
   const vu=movies.filter(m=>inActiveList(m)&&m.status==='vu');
@@ -1524,7 +1597,7 @@ function openModal(id=null){
   editId=id;
   document.getElementById('modal-title').textContent=id?'Modifier':'Ajouter un film';
   const m=id?movies.find(x=>x.id===id):null;
-  ['title','director','year','runtime','rank','cat','plat','desc','poster','notePen','noteArt','notePenText','noteArtText','dateWatched','emoji'].forEach(f=>{
+  ['title','director','year','runtime','rank','cat','plat','desc','poster','notePen','noteArt','notePenText','noteArtText','dateWatched','emoji','country'].forEach(f=>{
     const el=document.getElementById('f-'+f);if(el)el.value=m?.[f]??'';
   });
   selectStatus(m?.status||'à voir');
@@ -1546,6 +1619,7 @@ function saveMovie(){
     rank:parseInt(document.getElementById('f-rank').value)||null,
     cat:document.getElementById('f-cat').value.trim(),
     plat:document.getElementById('f-plat').value.trim(),
+    country:document.getElementById('f-country').value||'',
     desc:document.getElementById('f-desc').value.trim(),
     poster:document.getElementById('f-poster').value.trim(),
     backdrop:old.backdrop||'',
@@ -1561,12 +1635,17 @@ function saveMovie(){
   if(editId)movies=movies.map(x=>x.id===editId?m:x);else movies.unshift(m);
   saveOne(m);
   // Mirror sync: propagate user-data fields to a matching entry in the OTHER list (same title)
-  const SYNC_FIELDS=['status','notePen','noteArt','notePenText','noteArtText','dateWatched','plat','poster','emoji'];
+  const SYNC_FIELDS=['status','notePen','noteArt','notePenText','noteArtText','dateWatched','plat','poster','emoji','country'];
   const nk=normTitle(m.title);
   const mirror=movies.find(x=>x&&x.id!==m.id&&x.title&&normTitle(x.title)===nk&&isImdb(x)!==isImdb(m));
   if(mirror){
     let didChange=false;
-    SYNC_FIELDS.forEach(k=>{if(m[k]!==mirror[k]){mirror[k]=m[k];didChange=true;}});
+    SYNC_FIELDS.forEach(k=>{
+      const v=m[k];
+      // Don't overwrite mirror's existing value with an empty/null one
+      if((v==null||v==='')&&(mirror[k]!=null&&mirror[k]!==''))return;
+      if(v!==mirror[k]){mirror[k]=v;didChange=true;}
+    });
     if(didChange){syncLog('Miroir → "'+mirror.title+'" ('+(isImdb(mirror)?'IMDb':'perso')+')');saveOne(mirror);}
   }
   render();closeModal();
