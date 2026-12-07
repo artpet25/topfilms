@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v38 · pays total</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v39 · filtre pays</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -1054,7 +1054,7 @@ function hydrateImdbFromPerso(){
 // Auto-hydrate on fresh seed (before cloud fetch so push includes hydrated data)
 try{if(seededImdbThisBoot)hydrateImdbFromPerso();}catch(e){console.warn('[hydrate init]',e);}
 
-let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
+let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartCountryFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
 let showDirectors=localStorage.getItem('cj_show_dir')==='1';
 let showNotes=localStorage.getItem('cj_show_notes')!=='0';
 let showPlat=localStorage.getItem('cj_show_plat')!=='0';
@@ -1181,7 +1181,7 @@ function render(){
   const catF=document.getElementById('cat-filter').value;
   const platF=document.getElementById('plat-filter').value;
   const monthF=document.getElementById('month-filter').value;
-  const hasFilter=filter!=='tous'||catF||platF||monthF||q;
+  const hasFilter=filter!=='tous'||catF||platF||monthF||q||chartCountryFilter;
   document.getElementById('clear-filters-btn').classList.toggle('visible',!!hasFilter);
   const MONTHS_FR=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
@@ -1212,6 +1212,8 @@ function render(){
     const mp=!platF||m.plat===platF;
     const mm=!monthF||(m.dateWatched&&m.dateWatched.startsWith(monthF));
     const mc=!chartMonthFilter||(m.dateWatched&&m.dateWatched.startsWith(chartMonthFilter));
+    const mcc=!chartCountryFilter||m.country===chartCountryFilter;
+    if(!mcc)return false;
     return mf&&mq&&mcat&&mp&&mm&&mc;
   });
 
@@ -1473,19 +1475,27 @@ function drawCountryStats(){
   const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   const max=sorted[0][1];
   const listLabel=activeList==='imdb'?'IMDb Top 250':'Mes Films';
-  el.innerHTML=`<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${listLabel} · ${totalActive} films répartis sur ${sorted.length} pays${withoutCountry?` <span style="color:var(--muted2)">(${withoutCountry} sans pays)</span>`:''}</div>`+
-    sorted.map(([c,n])=>{
-      const pct=(n/max*100).toFixed(0);
-      const share=(n/totalActive*100).toFixed(0);
-      return `<div style="display:flex;align-items:center;gap:10px;">
-        <div style="min-width:130px;font-size:13px;">${countryFlag(c)} ${COUNTRY_NAMES[c]||c}</div>
-        <div style="flex:1;background:var(--surface2);border-radius:6px;overflow:hidden;height:22px;position:relative;">
-          <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,var(--accent),#e8c97a);border-radius:6px;"></div>
-          <div style="position:absolute;left:8px;top:2px;font-size:11px;font-weight:700;color:#5a3f0a;line-height:18px;">${n}</div>
-          <div style="position:absolute;right:8px;top:2px;font-size:10px;color:var(--muted);line-height:18px;">${share}%</div>
-        </div>
-      </div>`;
-    }).join('');
+  const header=chartCountryFilter
+    ? `<div style="font-size:12px;color:var(--accent);margin-bottom:8px;cursor:pointer;" onclick="toggleCountryFilter('')">✕ Filtre actif : ${countryFlag(chartCountryFilter)} ${COUNTRY_NAMES[chartCountryFilter]||chartCountryFilter} — tap pour effacer</div>`
+    : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${listLabel} · ${totalActive} films répartis sur ${sorted.length} pays${withoutCountry?` <span style="color:var(--muted2)">(${withoutCountry} sans pays)</span>`:''}<br><span style="font-size:10px;">Tap sur un pays pour filtrer la liste.</span></div>`;
+  el.innerHTML=header+sorted.map(([c,n])=>{
+    const pct=(n/max*100).toFixed(0);
+    const share=(n/totalActive*100).toFixed(0);
+    const active=chartCountryFilter===c;
+    return `<div onclick="toggleCountryFilter('${c}')" style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:3px;border-radius:6px;${active?'background:var(--accent-dim);':''}">
+      <div style="min-width:130px;font-size:13px;${active?'font-weight:700;color:var(--accent);':''}">${countryFlag(c)} ${COUNTRY_NAMES[c]||c}</div>
+      <div style="flex:1;background:var(--surface2);border-radius:6px;overflow:hidden;height:22px;position:relative;">
+        <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,${active?'#8b5a10':'var(--accent)'},${active?'var(--accent)':'#e8c97a'});border-radius:6px;"></div>
+        <div style="position:absolute;left:8px;top:2px;font-size:11px;font-weight:700;color:#5a3f0a;line-height:18px;">${n}</div>
+        <div style="position:absolute;right:8px;top:2px;font-size:10px;color:var(--muted);line-height:18px;">${share}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function toggleCountryFilter(c){
+  chartCountryFilter=chartCountryFilter===c?'':c;
+  render();
+  drawCountryStats();
 }
 function drawAvgStats(){
   const vu=movies.filter(m=>inActiveList(m)&&m.status==='vu');
@@ -1517,7 +1527,7 @@ function drawAvgStats(){
 function initSwipe(){}
 
 function clearChartFilter(){
-  chartMonthFilter='';
+  chartMonthFilter='';chartCountryFilter='';
   document.getElementById('chart-filter-label').style.display='none';
   render();
 }
