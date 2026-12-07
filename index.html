@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v43 · hydrate fallback</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v44 · pays perso init</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -465,6 +465,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
         <option value="NZ">🇳🇿 Nouvelle-Zélande</option><option value="IE">🇮🇪 Irlande</option>
         <option value="NL">🇳🇱 Pays-Bas</option><option value="CH">🇨🇭 Suisse</option>
         <option value="AT">🇦🇹 Autriche</option><option value="BE">🇧🇪 Belgique</option>
+        <option value="NO">🇳🇴 Norvège</option><option value="FI">🇫🇮 Finlande</option>
       </select>
     </div>
     <div class="field"><label>Synopsis</label><textarea id="f-desc" placeholder="(optionnel)"></textarea></div>
@@ -519,6 +520,8 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 <script>
 
 // ── SEED DATA ──────────────────────────────────────────────────
+// Country mapping for each SEED entry, by array position (0-indexed)
+const PERSO_COUNTRIES=["HK","US","US","US","GB","BR","TW","US","US","US","GB","FR","US","US","US","IR","US","US","FR","US","TW","FR","US","KR","US","MX","DE","US","US","US","GB","US","US","DE","US","US","US","US","US","GB","SE","US","US","FR","US","GB","US","ES","DK","US","DK","US","FR","US","GB","US","US","US","ES","US","US","MX","GB","US","US","US","US","FR","NO","IT","US","US","US","US","KR","NZ","US","US","US","US","US","US","JP","US","US","US","US","US","US","US","US","US","US","US","US","US","US","US","AU","US","US","KR"];
 const SEED=[
   // À voir
   {title:"In the Mood for Love",director:"Wong Kar-wai",year:2000,runtime:99,rank:4,cat:"Romance, Drame",plat:"",status:"à voir",emoji:"🎞",desc:"À Hong Kong en 1962, deux voisins découvrent que leurs conjoints ont une liaison et développent leurs propres sentiments refoulés."},
@@ -932,7 +935,7 @@ function fromDb(r){
   }
   return o;
 }
-const COUNTRY_NAMES={US:'États-Unis',GB:'Royaume-Uni',FR:'France',IT:'Italie',JP:'Japon',KR:'Corée du Sud',DE:'Allemagne',IN:'Inde',ES:'Espagne',DK:'Danemark',SE:'Suède',RU:'Russie',CN:'Chine',HK:'Hong Kong',TW:'Taiwan',BR:'Brésil',MX:'Mexique',AR:'Argentine',IR:'Iran',TR:'Turquie',LB:'Liban',PL:'Pologne',CA:'Canada',AU:'Australie',NZ:'Nouvelle-Zélande',IE:'Irlande',NL:'Pays-Bas',CH:'Suisse',AT:'Autriche',BE:'Belgique'};
+const COUNTRY_NAMES={US:'États-Unis',GB:'Royaume-Uni',FR:'France',IT:'Italie',JP:'Japon',KR:'Corée du Sud',DE:'Allemagne',IN:'Inde',ES:'Espagne',DK:'Danemark',SE:'Suède',NO:'Norvège',FI:'Finlande',RU:'Russie',CN:'Chine',HK:'Hong Kong',TW:'Taiwan',BR:'Brésil',MX:'Mexique',AR:'Argentine',IR:'Iran',TR:'Turquie',LB:'Liban',PL:'Pologne',CA:'Canada',AU:'Australie',NZ:'Nouvelle-Zélande',IE:'Irlande',NL:'Pays-Bas',CH:'Suisse',AT:'Autriche',BE:'Belgique'};
 function countryFlag(c){if(!c||c.length!==2)return '';const A=127397;return String.fromCodePoint(A+c.charCodeAt(0))+String.fromCodePoint(A+c.charCodeAt(1));}
 function countryLabel(c){return c?(countryFlag(c)+' '+(COUNTRY_NAMES[c]||c)):'';}
 const PENDING_KEY='cj_pending_v1';
@@ -956,7 +959,7 @@ if(!movies||!movies.length){
   movies=SEED.map((m,i)=>({
     id:'seed_'+i, poster:'', backdrop:'', desc:'',
     notePenText:'', noteArtText:'', dateWatched:'', progress:0,
-    notePen:null, noteArt:null, ...m
+    notePen:null, noteArt:null, country:PERSO_COUNTRIES[i]||'', ...m
   }));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(movies));
 }
@@ -1018,6 +1021,20 @@ function imdbIsRemoved(m){return isImdb(m)&&(IMDB_REMOVED_TITLES.has(m.titleEn||
 // Backfill country + description + FR title on IMDb entries that were seeded before v41.
 // Exposed as a function so the cloud-sync block can call it AFTER merging the cloud state
 // (otherwise the init-time push races the fetch and the cloud rows come back without the seed fields).
+// Backfill country on perso films seeded under earlier versions (id starts with 'seed_')
+function backfillPersoSeedCountries(){
+  const updated=[];
+  movies.forEach(m=>{
+    if(!m||!m.id||!m.id.startsWith('seed_'))return;
+    if(m.country)return;
+    const idx=parseInt(m.id.slice(5));
+    if(isNaN(idx)||idx<0||idx>=PERSO_COUNTRIES.length)return;
+    const c=PERSO_COUNTRIES[idx];
+    if(c){m.country=c;updated.push(m);}
+  });
+  if(updated.length){save();syncLog('Backfill perso : '+updated.length+' pays ajoutés');}
+  return updated;
+}
 function backfillImdbSeedFields(){
   const updated=[];
   movies.forEach(m=>{
@@ -1825,10 +1842,13 @@ render();
       syncLog('Pushing '+localOnly.length+' local-only films to cloud');
       cloudBulkInsert(localOnly);
     }
-    // Backfill title/country/desc on any IMDb rows that are still missing them (ran after merge
-    // so it operates on the fresh cloud state, and the push below reaches cloud reliably).
+    // Backfill country on perso seed entries + title/country/desc on IMDb rows (after merge
+    // so it operates on fresh cloud state and the push below reaches cloud reliably).
+    const persoBF=backfillPersoSeedCountries();
+    if(persoBF.length)cloudBulkInsert(persoBF);
     const backfilled=backfillImdbSeedFields();
-    if(backfilled.length){cloudBulkInsert(backfilled);render();}
+    if(backfilled.length)cloudBulkInsert(backfilled);
+    if(persoBF.length||backfilled.length)render();
     // Hydrate IMDb from perso (fills blanks only — never overwrites). Push any new fills to cloud.
     const hydrated=hydrateImdbFromPerso();
     if(hydrated.length){
