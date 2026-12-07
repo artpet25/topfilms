@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v41 · titres FR + fixes</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v42 · titres EN</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -991,8 +991,7 @@ function seedImdbIfNeeded(){
   if(hasImdb)return false;
   const newOnes=IMDB_SEED.map((row,i)=>({
     id:'imdb_'+(i+1), rank:i+1,
-    title:(IMDB_TITLES_FR[i]||row[0]),
-    titleEn:row[0],
+    title:row[0], titleEn:row[0],
     director:row[1], year:row[2], runtime:row[3], cat:row[4],
     country:IMDB_COUNTRIES[i]||'',
     plat:'', status:'à voir', emoji:'🎬', poster:'', backdrop:'', desc:IMDB_DESCRIPTIONS[i]||'',
@@ -1029,13 +1028,15 @@ function backfillImdbSeedFields(){
     const seedEn=IMDB_SEED[idx][0];
     const seedFr=IMDB_TITLES_FR[idx]||'';
     if(!m.titleEn){m.titleEn=seedEn;changed=true;}
-    // Only replace title if the user hasn't customized it (it still matches the seed's English)
-    if(seedFr&&(m.title===seedEn||!m.title)){m.title=seedFr;changed=true;}
+    // Revert any v41 FR-title backfill: if the title was replaced with the seed's FR title, restore the English title
+    if(seedFr&&m.title===seedFr){m.title=seedEn;changed=true;}
+    // Fill the title if missing
+    if(!m.title){m.title=seedEn;changed=true;}
     if(!m.country){const c=IMDB_COUNTRIES[idx];if(c){m.country=c;changed=true;}}
     if(!m.desc){const d=IMDB_DESCRIPTIONS[idx];if(d){m.desc=d;changed=true;}}
     if(changed)updated.push(m);
   });
-  if(updated.length){save();syncLog('Backfill IMDb : '+updated.length+' films (titre FR + pays + synopsis)');}
+  if(updated.length){save();syncLog('Backfill IMDb : '+updated.length+' films (titre EN + pays + synopsis FR)');}
   return updated;
 }
 
