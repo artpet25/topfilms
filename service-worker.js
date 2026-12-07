@@ -1,4 +1,4 @@
-const CACHE_NAME = 'films-nounous-v37';
+const CACHE_NAME = 'films-nounous-v38';
 
 const PRECACHE_ASSETS = [
   '/topfilms/',

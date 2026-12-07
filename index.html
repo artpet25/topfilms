@@ -279,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v37 · meta JSONB</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v38 · pays total</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -964,6 +964,13 @@ function switchList(name){
   document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'Ton suivi de films personnel';
   filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
   render();
+  // Re-draw chart for the newly active list
+  if(typeof currentChart!=='undefined'){
+    if(currentChart===0)setTimeout(drawChart,50);
+    else if(currentChart===1)setTimeout(drawHoursChart,50);
+    else if(currentChart===2)drawAvgStats();
+    else if(currentChart===3)drawCountryStats();
+  }
 }
 
 // IMDb Top 250 seeding: if no imdb_* movies exist locally, seed them
@@ -1457,17 +1464,19 @@ function goToChart(idx){
 function drawCountryStats(){
   const el=document.getElementById('country-stats');
   if(!el)return;
-  const act=movies.filter(m=>inActiveList(m)&&m.status==='vu'&&m.country);
-  if(!act.length){el.innerHTML='<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Aucun pays renseigné sur tes films vus.</div>';return;}
+  const act=movies.filter(m=>inActiveList(m)&&m.country);
+  const totalActive=movies.filter(inActiveList).length;
+  const withoutCountry=totalActive-act.length;
+  if(!act.length){el.innerHTML='<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Aucun pays renseigné dans cette liste.</div>';return;}
   const counts={};
   act.forEach(m=>{counts[m.country]=(counts[m.country]||0)+1;});
   const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   const max=sorted[0][1];
-  const total=act.length;
-  el.innerHTML=`<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${total} films vus répartis sur ${sorted.length} pays</div>`+
+  const listLabel=activeList==='imdb'?'IMDb Top 250':'Mes Films';
+  el.innerHTML=`<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${listLabel} · ${totalActive} films répartis sur ${sorted.length} pays${withoutCountry?` <span style="color:var(--muted2)">(${withoutCountry} sans pays)</span>`:''}</div>`+
     sorted.map(([c,n])=>{
       const pct=(n/max*100).toFixed(0);
-      const share=(n/total*100).toFixed(0);
+      const share=(n/totalActive*100).toFixed(0);
       return `<div style="display:flex;align-items:center;gap:10px;">
         <div style="min-width:130px;font-size:13px;">${countryFlag(c)} ${COUNTRY_NAMES[c]||c}</div>
         <div style="flex:1;background:var(--surface2);border-radius:6px;overflow:hidden;height:22px;position:relative;">
