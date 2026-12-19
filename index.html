@@ -316,6 +316,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       <button id="chart-tab-2" class="chart-tab-btn" onclick="goToChart(2)">⭐ Notes</button>
       <button id="chart-tab-3" class="chart-tab-btn" onclick="goToChart(3)">🌍 Pays</button>
       <button id="chart-tab-4" class="chart-tab-btn" onclick="goToChart(4)">🎭 Catégorie</button>
+      <button id="chart-tab-5" class="chart-tab-btn" onclick="goToChart(5)">📺 Plateformes</button>
     </div>
     <div id="chart-slide-0">
       <div class="chart-card">
@@ -349,6 +350,12 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       <div class="chart-card">
         <div class="chart-title">Catégorie — répartition</div>
         <div id="category-stats" style="display:flex;flex-direction:column;gap:8px;padding:8px 0;"></div>
+      </div>
+    </div>
+    <div id="chart-slide-5" style="display:none;">
+      <div class="chart-card">
+        <div class="chart-title">Plateformes — où regarder sans payer</div>
+        <div id="where-stats" style="display:flex;flex-direction:column;gap:6px;padding:8px 0;"></div>
       </div>
     </div>
   </div>
@@ -419,6 +426,13 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       </div>
       <div class="detail-row">
         <div class="detail-chip"><div class="detail-chip-label">Vu le</div><div class="detail-chip-val" id="d-date" style="font-size:11px;"></div></div>
+      </div>
+      <div class="detail-note-block" id="d-where-block" style="display:none;">
+        <div class="detail-note-label" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>📺 Où regarder gratuitement</span>
+          <button id="d-where-btn" style="border:none;background:var(--surface3);color:var(--text);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer;">🔄 Chercher</button>
+        </div>
+        <div class="detail-note-text" id="d-where" style="font-style:normal;">—</div>
       </div>
       <div class="detail-notes" id="d-notes"></div>
       <div class="detail-btns">
@@ -985,6 +999,7 @@ function switchList(name){
     else if(currentChart===2)drawAvgStats();
     else if(currentChart===3)drawCountryStats();
     else if(currentChart===4)drawCategoryStats();
+    else if(currentChart===5)drawWhereStats();
   }
 }
 
@@ -1170,6 +1185,209 @@ async function fetchAllPosters(){
   hideToast();
 }
 
+// ── OÙ REGARDER (streaming gratuit) ───────────────────────────
+// Données : TMDB "watch/providers" (fournies par JustWatch), un appel par film,
+// qui renvoie tous les pays d'un coup. Seules les offres incluses dans un
+// abonnement (flatrate) ou gratuites (free / ads) sont prises en compte :
+// jamais la location ni l'achat.
+//
+// À ADAPTER si tes abonnements changent :
+const WHERE_CFG={
+  // 1. Ce que Canal+ te donne (France). Pas de HBO Max.
+  canal:/canal\+|paramount|ciné\+|cine\+|\bocs\b|apple tv/i,
+  // 2. Tes abonnements en France.
+  subsFR:/netflix|amazon prime video|disney/i,
+  // 3. Les mêmes abonnements dans un autre pays, avec VPN.
+  subsVPN:/netflix|amazon prime video|disney/i,
+  // 4. Gratuit avec pubs (France ou VPN). Kanopy / Hoopla exclus (carte de bibliothèque US).
+  free:/tubi|pluto|plex|roku channel|youtube|arte|france ?tv|fawesome|rakuten tv/i,
+  // Jamais : chaînes payantes en supplément, HBO Max, bibliothèques.
+  never:/amazon channel|apple tv channel|roku premium|hbo|max\b|kanopy|hoopla/i,
+  // Pays VPN essayés en premier (puis tous les autres).
+  vpnOrder:['US','CA','GB','AU','IE','NL','DE','BE','CH','JP','KR'],
+};
+const WHERE_NONE='Aucune option gratuite';
+
+async function tmdbFindId(m){
+  if(m.tmdbId)return m.tmdbId;
+  const q=encodeURIComponent(m.title);
+  const tryYear=async y=>{
+    const r=await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&query=${q}${y?'&year='+y:''}`);
+    if(!r.ok)return null;const d=await r.json();return d.results&&d.results[0]?d.results[0].id:null;
+  };
+  // L'année de sortie varie parfois d'un an selon les pays.
+  const id=(m.year&&(await tryYear(m.year)||await tryYear(m.year+1)||await tryYear(m.year-1)))||await tryYear(null);
+  if(id)m.tmdbId=id;
+  return id;
+}
+
+function pickProvider(region,re){
+  if(!region)return null;
+  const offers=[...(region.flatrate||[]),...(region.free||[]),...(region.ads||[])];
+  const p=offers.find(o=>re.test(o.provider_name)&&!WHERE_CFG.never.test(o.provider_name));
+  return p?p.provider_name:null;
+}
+function shortProvider(n){
+  return n.replace(/ (Standard|Basic|basic|standard) with Ads/,'').replace(/ with Ads/,'')
+    .replace('Amazon Prime Video','Prime Video').replace('Disney Plus','Disney+')
+    .replace('Paramount Plus','Paramount+').replace('Tubi TV','Tubi').replace('The Roku Channel','Roku Channel');
+}
+
+// Applique l'ordre de priorité et renvoie {label, provider, region, link}
+function chooseWhere(results){
+  const fr=results.FR;
+  let p;
+  if((p=pickProvider(fr,WHERE_CFG.canal))){
+    const s=shortProvider(p);
+    return{label:/canal/i.test(p)?'Canal+':'Canal+ ('+s+')',provider:s,region:'FR',link:fr.link};
+  }
+  if((p=pickProvider(fr,WHERE_CFG.subsFR)))return{label:shortProvider(p),provider:shortProvider(p),region:'FR',link:fr.link};
+  const others=[...WHERE_CFG.vpnOrder,...Object.keys(results).filter(c=>c!=='FR'&&!WHERE_CFG.vpnOrder.includes(c))];
+  for(const c of others){
+    if((p=pickProvider(results[c],WHERE_CFG.subsVPN)))return{label:`${shortProvider(p)} (${c})`,provider:shortProvider(p),region:c,link:results[c].link};
+  }
+  if((p=pickProvider(fr,WHERE_CFG.free)))return{label:shortProvider(p),provider:shortProvider(p),region:'FR',link:fr.link};
+  // Tubi d'abord : c'est celui qui marche le mieux avec le VPN.
+  for(const c of others){
+    if((p=pickProvider(results[c],/tubi/i)))return{label:`Tubi (${c})`,provider:'Tubi',region:c,link:results[c].link};
+  }
+  for(const c of others){
+    if((p=pickProvider(results[c],WHERE_CFG.free)))return{label:`${shortProvider(p)} (${c})`,provider:shortProvider(p),region:c,link:results[c].link};
+  }
+  return{label:WHERE_NONE,provider:'',region:'',link:fr?fr.link:''};
+}
+
+async function findWhere(m){
+  try{
+    const id=await tmdbFindId(m);
+    if(!id)return{label:'Film introuvable sur TMDB',provider:'',region:'',link:'',date:new Date().toISOString().slice(0,10)};
+    const r=await fetch(`https://api.themoviedb.org/3/movie/${id}/watch/providers?api_key=${TMDB_KEY}`);
+    if(!r.ok)return null;
+    const d=await r.json();
+    const w=chooseWhere(d.results||{});
+    w.date=new Date().toISOString().slice(0,10);
+    return w;
+  }catch(e){console.warn('[where]',m.title,e);return null;}
+}
+
+function renderWhereDetail(m){
+  const el=document.getElementById('d-where');if(!el)return;
+  const w=m.where;
+  el.innerHTML='';
+  if(m.plat&&!m.platAuto){const d=document.createElement('div');d.style.cssText='font-size:11px;color:var(--accent);margin-bottom:4px;';d.textContent='🔒 Plateforme fixée à la main : '+m.plat+' (jamais modifiée)';el.appendChild(d);}
+  if(!w){el.appendChild(document.createTextNode('Pas encore cherché.'));return;}
+  const b=document.createElement('b');b.textContent=w.label;el.appendChild(b);
+  if(w.region&&w.region!=='FR'){el.appendChild(document.createTextNode(' — VPN '+countryLabel(w.region)));}
+  const small=document.createElement('div');small.style.cssText='font-size:11px;color:var(--muted);margin-top:4px;';
+  small.textContent='Vérifié le '+w.date+' · données JustWatch, à confirmer sur la plateforme ';
+  if(w.link){const a=document.createElement('a');a.href=w.link;a.target='_blank';a.rel='noopener';a.textContent='(voir)';small.appendChild(a);}
+  el.appendChild(small);
+}
+
+async function findWhereOne(id){
+  const m=movies.find(x=>x.id===id);if(!m)return;
+  const el=document.getElementById('d-where');el.textContent='⏳ Recherche…';
+  const w=await findWhere(m);
+  if(!w){el.textContent='❌ Erreur réseau, réessaie.';return;}
+  applyWhere(m,w);saveOne(m);renderWhereDetail(m);render();drawWhereStats();
+}
+
+
+// Écrit le résultat dans le film : `where` (détail, dans meta) et `plat`
+// (colonne Plateforme de la base). Une plateforme saisie à la main
+// (platAuto absent) n'est JAMAIS modifiée.
+function applyWhere(m,w){
+  m.where=w;
+  const manual=m.plat&&!m.platAuto;
+  if(manual)return;
+  if(w.provider){m.plat=w.label;m.platAuto=true;}
+  else if(m.platAuto){m.plat='';m.platAuto=false;}
+}
+
+// Seulement pour la liste Top 250 IMDb, films pas encore vus.
+function whereTargets(){return movies.filter(m=>m&&m.title&&isImdb(m)&&m.status!=='vu');}
+
+let findingWhere=false;
+async function findWhereAll(onlyMissing){
+  if(findingWhere)return;
+  const all=whereTargets();
+  const todo=onlyMissing?all.filter(m=>!m.where):all;
+  if(!todo.length){drawWhereStats();return;}
+  if(!confirm(`Chercher où regarder ${todo.length} films du Top 250 IMDb ?\nÇa prend environ ${Math.ceil(todo.length*0.6)} s. Le résultat va dans la colonne Plateforme.`))return;
+  findingWhere=true;
+  let done=0;
+  for(const m of todo){
+    done++;
+    const st=document.getElementById('where-progress');
+    if(st)st.textContent=`⏳ ${done}/${todo.length} — ${m.title}`;
+    const w=await findWhere(m);
+    if(w){applyWhere(m,w);save();cloudUpsert(m);}
+    await new Promise(r=>setTimeout(r,250));
+  }
+  findingWhere=false;
+  render();drawWhereStats();
+}
+
+// Groupes du récap, dans l'ordre de priorité.
+function whereTier(w){
+  if(!w)return{k:4,t:'Pas encore cherché'};
+  if(!w.provider)return{k:3,t:'Aucune option gratuite'};
+  if(w.region==='FR')return /tubi|pluto|plex|roku|youtube|arte|france|fawesome|rakuten/i.test(w.provider)?{k:2,t:'Gratuit avec pubs'}:{k:0,t:'Inclus en France'};
+  return /tubi|pluto|plex|roku|youtube|arte|france|fawesome|rakuten/i.test(w.provider)?{k:2,t:'Gratuit avec pubs (VPN)'}:{k:1,t:'Abonnement, avec VPN'};
+}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function drawWhereStats(){
+  const el=document.getElementById('where-stats');if(!el)return;
+  if(activeList!=='imdb'){
+    el.innerHTML=`<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Le récap des plateformes concerne le Top 250 IMDb.<br><button class="chart-tab-btn" style="margin-top:10px;" onclick="switchList('imdb');goToChart(5)">⭐ Ouvrir le Top 250</button></div>`;
+    return;
+  }
+  const all=whereTargets();
+  const searched=all.filter(m=>m.where||(m.plat&&!m.platAuto));
+  const free=all.filter(m=>(m.plat&&!m.platAuto)||(m.where&&m.where.provider));
+  const dates=searched.map(m=>m.where&&m.where.date).filter(Boolean).sort();
+  const groups={};
+  all.forEach(m=>{
+    const manual=m.plat&&!m.platAuto;
+    const tier=manual?{k:-1,t:'Fixé à la main 🔒'}:whereTier(m.where);
+    const label=manual?m.plat+' 🔒':(!m.where?'Pas encore cherché':(m.where.provider?m.where.label:'Aucune option gratuite'));
+    const g=groups[tier.k]=groups[tier.k]||{t:tier.t,rows:{}};
+    (g.rows[label]=g.rows[label]||[]).push(m);
+  });
+  const max=Math.max(1,...Object.values(groups).flatMap(g=>Object.values(g.rows).map(r=>r.length)));
+  const platF=document.getElementById('plat-filter').value;
+  let html=`<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">IMDb Top 250 · ${all.length} à voir · <b style="color:var(--green)">${free.length} sans payer</b>${dates.length?` · vérifié le ${dates[dates.length-1]}`:''}<br><span style="font-size:10px;">Tap sur une plateforme pour filtrer la liste.</span></div>
+  <div style="display:flex;gap:8px;margin-bottom:10px;">
+    <button class="chart-tab-btn" onclick="findWhereAll(true)">🔎 Chercher les nouveaux (${all.length-searched.length})</button>
+    <button class="chart-tab-btn" onclick="findWhereAll(false)">🔄 Tout revérifier</button>
+  </div>
+  <div id="where-progress" style="font-size:11px;color:var(--accent);min-height:14px;margin-bottom:4px;">${findingWhere?'⏳ En cours…':''}</div>`;
+  Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(k=>{
+    const g=groups[k];
+    html+=`<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 4px;">${g.t}</div>`;
+    Object.entries(g.rows).sort((a,b)=>b[1].length-a[1].length).forEach(([label,ms])=>{
+      const n=ms.length,pct=(n/max*100).toFixed(0);
+      const clickable=k<3;
+      const active=clickable&&platF===label.replace(/ 🔒$/,'');
+      html+=`<div ${clickable?`data-p="${esc(label)}" onclick="filterByWhere(this.dataset.p)"`:''} title="${esc(ms.slice(0,12).map(m=>m.title).join(', '))}" style="display:flex;align-items:center;gap:10px;${clickable?'cursor:pointer;':''}padding:3px;border-radius:6px;${active?'background:var(--accent-dim);':''}">
+        <div style="min-width:130px;font-size:13px;${active?'font-weight:700;color:var(--accent);':''}${k>=3?'color:var(--muted);':''}">${esc(label)}</div>
+        <div style="flex:1;background:var(--surface2);border-radius:6px;overflow:hidden;height:22px;position:relative;">
+          <div style="width:${pct}%;height:100%;background:${k>=3?'var(--surface3)':'linear-gradient(90deg,var(--accent),#e8c97a)'};border-radius:6px;"></div>
+          <div style="position:absolute;left:8px;top:2px;font-size:11px;font-weight:700;color:#5a3f0a;line-height:18px;">${n}</div>
+        </div>
+      </div>`;
+    });
+  });
+  el.innerHTML=html;
+}
+function filterByWhere(label){
+  label=label.replace(/ 🔒$/,'');
+  const sel=document.getElementById('plat-filter');
+  sel.value=sel.value===label?'':label;
+  render();drawWhereStats();
+}
+
 // ── RENDER ────────────────────────────────────────────────────
 function setFilter(f,el){filter=f;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');render();}
 function clearAllFilters(){
@@ -1187,6 +1405,7 @@ function clearAllFilters(){
   if(typeof currentChart!=='undefined'){
     if(currentChart===3)drawCountryStats();
     else if(currentChart===4)drawCategoryStats();
+    else if(currentChart===5)drawWhereStats();
     else if(currentChart===0)setTimeout(drawChart,50);
   }
 }
@@ -1511,7 +1730,7 @@ function drawChart(){
 let currentChart=0;
 function goToChart(idx){
   currentChart=idx;
-  [0,1,2,3,4].forEach(i=>{
+  [0,1,2,3,4,5].forEach(i=>{
     const slide=document.getElementById('chart-slide-'+i);
     const tab=document.getElementById('chart-tab-'+i);
     if(slide) slide.style.display=i===idx?'block':'none';
@@ -1526,7 +1745,8 @@ function goToChart(idx){
   else if(idx===1) setTimeout(drawHoursChart,50);
   else if(idx===2) drawAvgStats();
   else if(idx===3) drawCountryStats();
-  else drawCategoryStats();
+  else if(idx===4) drawCategoryStats();
+  else drawWhereStats();
 }
 function drawCountryStats(){
   const el=document.getElementById('country-stats');
@@ -1738,6 +1958,8 @@ async function openDetail(id){
   if(m.notePenText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Pen</div><div class="detail-note-text">"${m.notePenText}"</div></div>`;
   if(m.noteArtText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Art</div><div class="detail-note-text">"${m.noteArtText}"</div></div>`;
   document.getElementById('d-notes').innerHTML=nh;
+  document.getElementById('d-where-block').style.display=isImdb(m)?'block':'none';
+  if(isImdb(m)){renderWhereDetail(m);document.getElementById('d-where-btn').onclick=()=>findWhereOne(m.id);}
   document.getElementById('d-edit-btn').onclick=()=>{closeDetail();openModal(id);};
   document.getElementById('d-del-btn').onclick=()=>{if(confirm('Supprimer ?')){movies=movies.filter(x=>x.id!==id);save();cloudDelete(id);render();closeDetail();}};
   document.getElementById('detail-overlay').classList.add('open');
@@ -1790,6 +2012,10 @@ function saveMovie(){
     progress:0,
     emoji:document.getElementById('f-emoji').value.trim()||'🎬',
   };
+  // Garde les infos « Où regarder » et repère une plateforme modifiée à la main.
+  if(old.where)m.where=old.where;
+  if(old.tmdbId)m.tmdbId=old.tmdbId;
+  if(old.platAuto&&m.plat===old.plat)m.platAuto=true;
   if(editId)movies=movies.map(x=>x.id===editId?m:x);else movies.unshift(m);
   saveOne(m);
   // Mirror sync: propagate user-data fields to a matching entry in the OTHER list (same title)
@@ -1802,7 +2028,7 @@ function saveMovie(){
       const v=m[k];
       // Don't overwrite mirror's existing value with an empty/null one
       if((v==null||v==='')&&(mirror[k]!=null&&mirror[k]!==''))return;
-      if(v!==mirror[k]){mirror[k]=v;didChange=true;}
+      if(v!==mirror[k]){mirror[k]=v;didChange=true;if(k==='plat')mirror.platAuto=!!m.platAuto;}
     });
     if(didChange){syncLog('Miroir → "'+mirror.title+'" ('+(isImdb(mirror)?'IMDb':'perso')+')');saveOne(mirror);}
   }
