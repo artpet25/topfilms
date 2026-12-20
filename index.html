@@ -67,6 +67,8 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans
 /* ── CHARTS ── */
 #charts-section{padding:0 10px 10px;}
 .chart-tabs{display:flex;gap:6px;margin-bottom:10px;}
+.repart-pill{flex:1;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all var(--transition);}
+.repart-pill.active{background:var(--accent);color:#0c0c12;border-color:var(--accent);font-weight:600;}
 .chart-tab-btn{
   flex:1;padding:7px;border-radius:var(--radius-sm);
   border:1px solid var(--border);background:var(--surface2);
@@ -279,7 +281,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v47 · onglet 📺 Plateformes</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v48 · répartition unifiée</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -314,9 +316,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       <button id="chart-tab-0" class="chart-tab-btn" onclick="goToChart(0)" style="background:var(--accent);color:#0c0c12;border-color:var(--accent);font-weight:600;">📅 Par mois</button>
       <button id="chart-tab-1" class="chart-tab-btn" onclick="goToChart(1)">⏱ Heures</button>
       <button id="chart-tab-2" class="chart-tab-btn" onclick="goToChart(2)">⭐ Notes</button>
-      <button id="chart-tab-3" class="chart-tab-btn" onclick="goToChart(3)">🌍 Pays</button>
-      <button id="chart-tab-4" class="chart-tab-btn" onclick="goToChart(4)">🎭 Catégorie</button>
-      <button id="chart-tab-5" class="chart-tab-btn" onclick="goToChart(5)">📺 Plateformes</button>
+      <button id="chart-tab-3" class="chart-tab-btn" onclick="goToChart(3)">📊 Répartition</button>
     </div>
     <div id="chart-slide-0">
       <div class="chart-card">
@@ -342,20 +342,12 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     </div>
     <div id="chart-slide-3" style="display:none;">
       <div class="chart-card">
-        <div class="chart-title">Pays — films vus</div>
-        <div id="country-stats" style="display:flex;flex-direction:column;gap:8px;padding:8px 0;"></div>
-      </div>
-    </div>
-    <div id="chart-slide-4" style="display:none;">
-      <div class="chart-card">
-        <div class="chart-title">Catégorie — répartition</div>
-        <div id="category-stats" style="display:flex;flex-direction:column;gap:8px;padding:8px 0;"></div>
-      </div>
-    </div>
-    <div id="chart-slide-5" style="display:none;">
-      <div class="chart-card">
-        <div class="chart-title">Plateformes — où regarder sans payer</div>
-        <div id="where-stats" style="display:flex;flex-direction:column;gap:6px;padding:8px 0;"></div>
+        <div class="chart-top-row" style="gap:6px;">
+          <button class="repart-pill active" id="repart-pill-country" onclick="setRepart('country')">🌍 Pays</button>
+          <button class="repart-pill" id="repart-pill-cat" onclick="setRepart('cat')">🎭 Catégorie</button>
+          <button class="repart-pill" id="repart-pill-plat" onclick="setRepart('plat')">📺 Plateforme</button>
+        </div>
+        <div id="repart-stats" style="display:flex;flex-direction:column;gap:8px;padding:8px 0;"></div>
       </div>
     </div>
   </div>
@@ -997,9 +989,7 @@ function switchList(name){
     if(currentChart===0)setTimeout(drawChart,50);
     else if(currentChart===1)setTimeout(drawHoursChart,50);
     else if(currentChart===2)drawAvgStats();
-    else if(currentChart===3)drawCountryStats();
-    else if(currentChart===4)drawCategoryStats();
-    else if(currentChart===5)drawWhereStats();
+    else if(currentChart===3)drawRepart();
   }
 }
 
@@ -1123,7 +1113,7 @@ function hydrateImdbFromPerso(){
 // Auto-hydrate on fresh seed (before cloud fetch so push includes hydrated data)
 try{if(seededImdbThisBoot)hydrateImdbFromPerso();}catch(e){console.warn('[hydrate init]',e);}
 
-let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartCountryFilter='', chartCatFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
+let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartCountryFilter='', chartCatFilter='', chartPlatFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
 let showDirectors=localStorage.getItem('cj_show_dir')==='1';
 let showNotes=localStorage.getItem('cj_show_notes')!=='0';
 let showPlat=localStorage.getItem('cj_show_plat')!=='0';
@@ -1398,14 +1388,12 @@ function clearAllFilters(){
   document.getElementById('plat-filter').value='';
   document.getElementById('month-filter').value='';
   document.getElementById('search').value='';
-  chartMonthFilter='';chartCountryFilter='';chartCatFilter='';
+  chartMonthFilter='';chartCountryFilter='';chartCatFilter='';chartPlatFilter='';
   const cfl=document.getElementById('chart-filter-label');if(cfl)cfl.style.display='none';
   render();
   // Also redraw the currently visible chart so its "active" state clears
   if(typeof currentChart!=='undefined'){
-    if(currentChart===3)drawCountryStats();
-    else if(currentChart===4)drawCategoryStats();
-    else if(currentChart===5)drawWhereStats();
+    if(currentChart===3)drawRepart();
     else if(currentChart===0)setTimeout(drawChart,50);
   }
 }
@@ -1462,7 +1450,7 @@ function render(){
   const catF=document.getElementById('cat-filter').value;
   const platF=document.getElementById('plat-filter').value;
   const monthF=document.getElementById('month-filter').value;
-  const hasFilter=filter!=='tous'||catF||platF||monthF||q||chartCountryFilter||chartCatFilter;
+  const hasFilter=filter!=='tous'||catF||platF||monthF||q||chartCountryFilter||chartCatFilter||chartPlatFilter;
   document.getElementById('clear-filters-btn').classList.toggle('visible',!!hasFilter);
   const MONTHS_FR=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
@@ -1497,6 +1485,8 @@ function render(){
     if(!mcc)return false;
     const mca=!chartCatFilter||(m.cat||'').split(/[,/]/).map(c=>c.trim()).includes(chartCatFilter);
     if(!mca)return false;
+    const mpl=!chartPlatFilter||m.plat===chartPlatFilter;
+    if(!mpl)return false;
     return mf&&mq&&mcat&&mp&&mm&&mc;
   });
 
@@ -1728,9 +1718,10 @@ function drawChart(){
 
 // ── CHART TABS ────────────────────────────────────────────────
 let currentChart=0;
+let repartMode=localStorage.getItem('cj_repart_mode')||'country';
 function goToChart(idx){
   currentChart=idx;
-  [0,1,2,3,4,5].forEach(i=>{
+  [0,1,2,3].forEach(i=>{
     const slide=document.getElementById('chart-slide-'+i);
     const tab=document.getElementById('chart-tab-'+i);
     if(slide) slide.style.display=i===idx?'block':'none';
@@ -1744,12 +1735,21 @@ function goToChart(idx){
   if(idx===0) setTimeout(drawChart,50);
   else if(idx===1) setTimeout(drawHoursChart,50);
   else if(idx===2) drawAvgStats();
-  else if(idx===3) drawCountryStats();
-  else if(idx===4) drawCategoryStats();
-  else drawWhereStats();
+  else drawRepart();
+}
+function setRepart(mode){
+  repartMode=mode;localStorage.setItem('cj_repart_mode',mode);
+  ['country','cat','plat'].forEach(k=>{const p=document.getElementById('repart-pill-'+k);if(p)p.classList.toggle('active',k===mode);});
+  drawRepart();
+}
+function drawRepart(){
+  ['country','cat','plat'].forEach(k=>{const p=document.getElementById('repart-pill-'+k);if(p)p.classList.toggle('active',k===repartMode);});
+  if(repartMode==='cat')drawCategoryStats();
+  else if(repartMode==='plat')drawPlatformStats();
+  else drawCountryStats();
 }
 function drawCountryStats(){
-  const el=document.getElementById('country-stats');
+  const el=document.getElementById('repart-stats');
   if(!el)return;
   const act=movies.filter(m=>inActiveList(m)&&m.country);
   const totalActive=movies.filter(inActiveList).length;
@@ -1783,7 +1783,7 @@ function toggleCountryFilter(c){
   drawCountryStats();
 }
 function drawCategoryStats(){
-  const el=document.getElementById('category-stats');
+  const el=document.getElementById('repart-stats');
   if(!el)return;
   const act=movies.filter(inActiveList);
   const totalActive=act.length;
@@ -1821,6 +1821,40 @@ function toggleCategoryFilter(c){
   chartCatFilter=chartCatFilter===c?'':c;
   render();
   drawCategoryStats();
+}
+function drawPlatformStats(){
+  const el=document.getElementById('repart-stats');
+  if(!el)return;
+  const act=movies.filter(m=>inActiveList(m)&&m.plat);
+  const totalActive=movies.filter(inActiveList).length;
+  const withoutPlat=totalActive-act.length;
+  if(!act.length){el.innerHTML='<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Aucune plateforme renseignée dans cette liste.</div>';return;}
+  const counts={};
+  act.forEach(m=>{counts[m.plat]=(counts[m.plat]||0)+1;});
+  const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  const max=sorted[0][1];
+  const listLabel=activeList==='imdb'?'IMDb Top 250':'Mes Films';
+  const header=chartPlatFilter
+    ? `<div style="font-size:12px;color:var(--accent);margin-bottom:8px;cursor:pointer;" onclick="togglePlatformFilter('')">✕ Filtre actif : 📺 ${chartPlatFilter} — tap pour effacer</div>`
+    : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${listLabel} · ${totalActive} films · ${sorted.length} plateformes${withoutPlat?` <span style="color:var(--muted2)">(${withoutPlat} sans)</span>`:''}<br><span style="font-size:10px;">Tap sur une plateforme pour filtrer.</span></div>`;
+  el.innerHTML=header+sorted.map(([p,n])=>{
+    const pct=(n/max*100).toFixed(0);
+    const share=(n/totalActive*100).toFixed(0);
+    const active=chartPlatFilter===p;
+    return `<div onclick="togglePlatformFilter('${p.replace(/'/g,"\\'")}')" style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:3px;border-radius:6px;${active?'background:var(--accent-dim);':''}">
+      <div style="min-width:130px;font-size:13px;${active?'font-weight:700;color:var(--accent);':''}">📺 ${p}</div>
+      <div style="flex:1;background:var(--surface2);border-radius:6px;overflow:hidden;height:22px;position:relative;">
+        <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,${active?'#8b5a10':'var(--accent)'},${active?'var(--accent)':'#e8c97a'});border-radius:6px;"></div>
+        <div style="position:absolute;left:8px;top:2px;font-size:11px;font-weight:700;color:#5a3f0a;line-height:18px;">${n}</div>
+        <div style="position:absolute;right:8px;top:2px;font-size:10px;color:var(--muted);line-height:18px;">${share}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function togglePlatformFilter(p){
+  chartPlatFilter=chartPlatFilter===p?'':p;
+  render();
+  drawPlatformStats();
 }
 function drawAvgStats(){
   const vu=movies.filter(m=>inActiveList(m)&&m.status==='vu');
