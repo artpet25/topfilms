@@ -281,7 +281,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">NY Times — ton classement</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v49 · NY Times + où voir</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v50 · filtre où voir</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
@@ -1114,7 +1114,15 @@ function hydrateImdbFromPerso(){
 // Auto-hydrate on fresh seed (before cloud fetch so push includes hydrated data)
 try{if(seededImdbThisBoot)hydrateImdbFromPerso();}catch(e){console.warn('[hydrate init]',e);}
 
-let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartCountryFilter='', chartCatFilter='', chartPlatFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
+let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartCountryFilter='', chartCatFilter='', chartPlatFilter='', chartWhereFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
+// Compute the "Où voir" label for a movie (same logic as drawWhereStats groups)
+function whereLabelOf(m){
+  if(!m)return '';
+  if(m.plat&&!m.platAuto)return m.plat;
+  if(!m.where)return 'Pas encore cherché';
+  if(!m.where.provider)return 'Aucune option gratuite';
+  return m.where.label||'';
+}
 let showDirectors=localStorage.getItem('cj_show_dir')==='1';
 let showNotes=localStorage.getItem('cj_show_notes')!=='0';
 let showPlat=localStorage.getItem('cj_show_plat')!=='0';
@@ -1359,10 +1367,11 @@ function drawWhereStats(){
     html+=`<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 4px;">${g.t}</div>`;
     Object.entries(g.rows).sort((a,b)=>b[1].length-a[1].length).forEach(([label,ms])=>{
       const n=ms.length,pct=(n/max*100).toFixed(0);
-      const clickable=k<3;
-      const active=clickable&&platF===label.replace(/ 🔒$/,'');
-      html+=`<div ${clickable?`data-p="${esc(label)}" onclick="filterByWhere(this.dataset.p)"`:''} title="${esc(ms.slice(0,12).map(m=>m.title).join(', '))}" style="display:flex;align-items:center;gap:10px;${clickable?'cursor:pointer;':''}padding:3px;border-radius:6px;${active?'background:var(--accent-dim);':''}">
-        <div style="min-width:130px;font-size:13px;${active?'font-weight:700;color:var(--accent);':''}${k>=3?'color:var(--muted);':''}">${esc(label)}</div>
+      // Every row is now clickable — manual + streaming via plat-filter, "sans résultat" buckets via whereLabelOf match
+      const cleanLabel=label.replace(/ 🔒$/,'');
+      const active=(k<3&&platF===cleanLabel)||(k>=3&&chartWhereFilter===cleanLabel);
+      html+=`<div data-p="${esc(label)}" onclick="filterByWhere(this.dataset.p)" title="${esc(ms.slice(0,12).map(m=>m.title).join(', '))}" style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:3px;border-radius:6px;${active?'background:var(--accent-dim);':''}">
+        <div style="min-width:130px;font-size:13px;${active?'font-weight:700;color:var(--accent);':''}${k>=3&&!active?'color:var(--muted);':''}">${esc(label)}</div>
         <div style="flex:1;background:var(--surface2);border-radius:6px;overflow:hidden;height:22px;position:relative;">
           <div style="width:${pct}%;height:100%;background:${k>=3?'var(--surface3)':'linear-gradient(90deg,var(--accent),#e8c97a)'};border-radius:6px;"></div>
           <div style="position:absolute;left:8px;top:2px;font-size:11px;font-weight:700;color:#5a3f0a;line-height:18px;">${n}</div>
@@ -1373,9 +1382,19 @@ function drawWhereStats(){
   el.innerHTML=html;
 }
 function filterByWhere(label){
-  label=label.replace(/ 🔒$/,'');
-  const sel=document.getElementById('plat-filter');
-  sel.value=sel.value===label?'':label;
+  const clean=label.replace(/ 🔒$/,'');
+  // "Pas encore cherché" / "Aucune option gratuite" / "Fixé à la main" → use chartWhereFilter
+  const isBucket=clean==='Pas encore cherché'||clean==='Aucune option gratuite'||clean==='Fixé à la main';
+  if(isBucket){
+    chartWhereFilter=chartWhereFilter===clean?'':clean;
+    // Clear the plat-filter to avoid conflict
+    document.getElementById('plat-filter').value='';
+  } else {
+    // Streaming provider → the existing plat-filter dropdown
+    chartWhereFilter='';
+    const sel=document.getElementById('plat-filter');
+    sel.value=sel.value===clean?'':clean;
+  }
   render();drawWhereStats();
 }
 
@@ -1389,7 +1408,7 @@ function clearAllFilters(){
   document.getElementById('plat-filter').value='';
   document.getElementById('month-filter').value='';
   document.getElementById('search').value='';
-  chartMonthFilter='';chartCountryFilter='';chartCatFilter='';chartPlatFilter='';
+  chartMonthFilter='';chartCountryFilter='';chartCatFilter='';chartPlatFilter='';chartWhereFilter='';
   const cfl=document.getElementById('chart-filter-label');if(cfl)cfl.style.display='none';
   render();
   // Also redraw the currently visible chart so its "active" state clears
@@ -1451,7 +1470,7 @@ function render(){
   const catF=document.getElementById('cat-filter').value;
   const platF=document.getElementById('plat-filter').value;
   const monthF=document.getElementById('month-filter').value;
-  const hasFilter=filter!=='tous'||catF||platF||monthF||q||chartCountryFilter||chartCatFilter||chartPlatFilter;
+  const hasFilter=filter!=='tous'||catF||platF||monthF||q||chartCountryFilter||chartCatFilter||chartPlatFilter||chartWhereFilter;
   document.getElementById('clear-filters-btn').classList.toggle('visible',!!hasFilter);
   const MONTHS_FR=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
@@ -1488,6 +1507,8 @@ function render(){
     if(!mca)return false;
     const mpl=!chartPlatFilter||m.plat===chartPlatFilter;
     if(!mpl)return false;
+    const mw=!chartWhereFilter||whereLabelOf(m)===chartWhereFilter;
+    if(!mw)return false;
     return mf&&mq&&mcat&&mp&&mm&&mc;
   });
 
