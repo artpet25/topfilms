@@ -280,15 +280,15 @@ input[type=range]{width:100%;accent-color:var(--accent);}
   <div style="display:flex;justify-content:space-between;align-items:flex-start;">
     <div>
       <h1>🎬 Films des Nounous</h1>
-      <p id="subtitle">Ton suivi de films personnel</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v48 · répartition unifiée</p>
+      <p id="subtitle">NY Times — ton classement</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v49 · NY Times + où voir</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
 </div>
 
 <div class="list-switcher">
-  <button id="list-btn-perso" class="list-switch-btn active" onclick="switchList('perso')">📚 Mes Films <span class="list-switch-count" id="list-cnt-perso"></span></button>
+  <button id="list-btn-perso" class="list-switch-btn active" onclick="switchList('perso')">📰 NY Times <span class="list-switch-count" id="list-cnt-perso"></span></button>
   <button id="list-btn-imdb" class="list-switch-btn" onclick="switchList('imdb')">⭐ Top 250 IMDb <span class="list-switch-count" id="list-cnt-imdb"></span></button>
 </div>
 
@@ -342,10 +342,11 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     </div>
     <div id="chart-slide-3" style="display:none;">
       <div class="chart-card">
-        <div class="chart-top-row" style="gap:6px;">
+        <div class="chart-top-row" style="gap:6px;flex-wrap:wrap;">
           <button class="repart-pill active" id="repart-pill-country" onclick="setRepart('country')">🌍 Pays</button>
           <button class="repart-pill" id="repart-pill-cat" onclick="setRepart('cat')">🎭 Catégorie</button>
           <button class="repart-pill" id="repart-pill-plat" onclick="setRepart('plat')">📺 Plateforme</button>
+          <button class="repart-pill" id="repart-pill-where" onclick="setRepart('where')">🔎 Où voir</button>
         </div>
         <div id="repart-stats" style="display:flex;flex-direction:column;gap:8px;padding:8px 0;"></div>
       </div>
@@ -981,7 +982,7 @@ function switchList(name){
   activeList=name;localStorage.setItem('cj_active_list',name);
   document.getElementById('list-btn-perso').classList.toggle('active',name==='perso');
   document.getElementById('list-btn-imdb').classList.toggle('active',name==='imdb');
-  document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'Ton suivi de films personnel';
+  document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'NY Times — ton classement';
   filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
   render();
   // Re-draw chart for the newly active list
@@ -1330,7 +1331,7 @@ function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function drawWhereStats(){
   const el=document.getElementById('where-stats');if(!el)return;
   if(activeList!=='imdb'){
-    el.innerHTML=`<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Le récap des plateformes concerne le Top 250 IMDb.<br><button class="chart-tab-btn" style="margin-top:10px;" onclick="switchList('imdb');goToChart(5)">⭐ Ouvrir le Top 250</button></div>`;
+    el.innerHTML=`<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Le récap des plateformes concerne le Top 250 IMDb.<br><button class="chart-tab-btn" style="margin-top:10px;" onclick="switchList('imdb');setRepart('where')">⭐ Ouvrir le Top 250</button></div>`;
     return;
   }
   const all=whereTargets();
@@ -1559,7 +1560,7 @@ function updateStats(){
   document.getElementById('s-total').textContent=act.length;
   document.getElementById('s-vu').textContent=act.filter(m=>m.status==='vu').length;
   document.getElementById('s-av').textContent=act.filter(m=>m.status==='à voir').length;
-  const prefix=activeList==='imdb'?'IMDb Top 250':'Mes films';
+  const prefix=activeList==='imdb'?'IMDb Top 250':'NY Times';
   document.getElementById('subtitle').textContent=`${prefix} · ${act.length} films · ${act.filter(m=>m.status==='vu').length} vus`;
   // Pace — only for perso list
   const paceEl=document.getElementById('s-pace');
@@ -1739,14 +1740,23 @@ function goToChart(idx){
 }
 function setRepart(mode){
   repartMode=mode;localStorage.setItem('cj_repart_mode',mode);
-  ['country','cat','plat'].forEach(k=>{const p=document.getElementById('repart-pill-'+k);if(p)p.classList.toggle('active',k===mode);});
+  ['country','cat','plat','where'].forEach(k=>{const p=document.getElementById('repart-pill-'+k);if(p)p.classList.toggle('active',k===mode);});
   drawRepart();
 }
 function drawRepart(){
-  ['country','cat','plat'].forEach(k=>{const p=document.getElementById('repart-pill-'+k);if(p)p.classList.toggle('active',k===repartMode);});
+  ['country','cat','plat','where'].forEach(k=>{const p=document.getElementById('repart-pill-'+k);if(p)p.classList.toggle('active',k===repartMode);});
   if(repartMode==='cat')drawCategoryStats();
   else if(repartMode==='plat')drawPlatformStats();
+  else if(repartMode==='where')drawWhereStatsInRepart();
   else drawCountryStats();
+}
+// Adapter : drawWhereStats writes to #where-stats, but we show it in #repart-stats here
+function drawWhereStatsInRepart(){
+  const el=document.getElementById('repart-stats');
+  if(!el)return;
+  // Create a temporary #where-stats inside #repart-stats so the existing function writes into it
+  el.innerHTML='<div id="where-stats" style="display:flex;flex-direction:column;gap:6px;"></div>';
+  drawWhereStats();
 }
 function drawCountryStats(){
   const el=document.getElementById('repart-stats');
@@ -1759,7 +1769,7 @@ function drawCountryStats(){
   act.forEach(m=>{counts[m.country]=(counts[m.country]||0)+1;});
   const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   const max=sorted[0][1];
-  const listLabel=activeList==='imdb'?'IMDb Top 250':'Mes Films';
+  const listLabel=activeList==='imdb'?'IMDb Top 250':'NY Times';
   const header=chartCountryFilter
     ? `<div style="font-size:12px;color:var(--accent);margin-bottom:8px;cursor:pointer;" onclick="toggleCountryFilter('')">✕ Filtre actif : ${countryFlag(chartCountryFilter)} ${COUNTRY_NAMES[chartCountryFilter]||chartCountryFilter} — tap pour effacer</div>`
     : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${listLabel} · ${totalActive} films répartis sur ${sorted.length} pays${withoutCountry?` <span style="color:var(--muted2)">(${withoutCountry} sans pays)</span>`:''}<br><span style="font-size:10px;">Tap sur un pays pour filtrer la liste.</span></div>`;
@@ -1799,7 +1809,7 @@ function drawCategoryStats(){
   const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   if(!sorted.length){el.innerHTML='<div style="text-align:center;font-size:12px;color:var(--muted);padding:16px 0;">Aucune catégorie renseignée dans cette liste.</div>';return;}
   const max=sorted[0][1];
-  const listLabel=activeList==='imdb'?'IMDb Top 250':'Mes Films';
+  const listLabel=activeList==='imdb'?'IMDb Top 250':'NY Times';
   const header=chartCatFilter
     ? `<div style="font-size:12px;color:var(--accent);margin-bottom:8px;cursor:pointer;" onclick="toggleCategoryFilter('')">✕ Filtre actif : 🎭 ${chartCatFilter} — tap pour effacer</div>`
     : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${listLabel} · ${totalActive} films · ${sorted.length} catégories${noCat?` <span style="color:var(--muted2)">(${noCat} sans)</span>`:''}<br><span style="font-size:10px;">Un film comptant plusieurs catégories apparaît dans chacune. Tap pour filtrer.</span></div>`;
@@ -1833,7 +1843,7 @@ function drawPlatformStats(){
   act.forEach(m=>{counts[m.plat]=(counts[m.plat]||0)+1;});
   const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   const max=sorted[0][1];
-  const listLabel=activeList==='imdb'?'IMDb Top 250':'Mes Films';
+  const listLabel=activeList==='imdb'?'IMDb Top 250':'NY Times';
   const header=chartPlatFilter
     ? `<div style="font-size:12px;color:var(--accent);margin-bottom:8px;cursor:pointer;" onclick="togglePlatformFilter('')">✕ Filtre actif : 📺 ${chartPlatFilter} — tap pour effacer</div>`
     : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${listLabel} · ${totalActive} films · ${sorted.length} plateformes${withoutPlat?` <span style="color:var(--muted2)">(${withoutPlat} sans)</span>`:''}<br><span style="font-size:10px;">Tap sur une plateforme pour filtrer.</span></div>`;
