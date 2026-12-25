@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Films Nounous">
@@ -281,13 +281,14 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">NY Times — ton classement</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v51 · 🏆 NY Times</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v52 · status bar + top 100</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
 </div>
 
 <div class="list-switcher">
+  <button id="imdb-top100-btn" class="list-switch-btn" style="display:none;flex:0 0 auto;padding:10px 12px;" onclick="toggleImdbTop100()" title="N'afficher que les 100 premiers du Top 250">100</button>
   <button id="list-btn-perso" class="list-switch-btn active" onclick="switchList('perso')">🏆 NY Times <span class="list-switch-count" id="list-cnt-perso"></span></button>
   <button id="list-btn-imdb" class="list-switch-btn" onclick="switchList('imdb')">⭐ Top 250 IMDb <span class="list-switch-count" id="list-cnt-imdb"></span></button>
 </div>
@@ -977,11 +978,20 @@ function saveOne(m){save();cloudUpsert(m);}
 // Helpers defined BEFORE seed/hydrate calls so they are in scope at parse time
 function isImdb(m){return !!(m&&typeof m.id==='string'&&m.id.startsWith('imdb_'));}
 let activeList=localStorage.getItem('cj_active_list')||'perso';
-function inActiveList(m){return activeList==='imdb'?isImdb(m):!isImdb(m);}
+function inActiveList(m){
+  if(activeList==='imdb'){
+    if(!isImdb(m))return false;
+    if(imdbTop100Only&&(!m.rank||m.rank>100))return false;
+    return true;
+  }
+  return !isImdb(m);
+}
 function switchList(name){
   activeList=name;localStorage.setItem('cj_active_list',name);
   document.getElementById('list-btn-perso').classList.toggle('active',name==='perso');
   document.getElementById('list-btn-imdb').classList.toggle('active',name==='imdb');
+  const t100=document.getElementById('imdb-top100-btn');
+  if(t100){t100.style.display=name==='imdb'?'block':'none';t100.classList.toggle('active',imdbTop100Only);t100.textContent=imdbTop100Only?'250':'100';}
   document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'NY Times — ton classement';
   filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
   render();
@@ -1115,6 +1125,15 @@ function hydrateImdbFromPerso(){
 try{if(seededImdbThisBoot)hydrateImdbFromPerso();}catch(e){console.warn('[hydrate init]',e);}
 
 let filter='tous', sortKey='rank', sortDir=1, postersVisible=false, chartMonthFilter='', chartCountryFilter='', chartCatFilter='', chartPlatFilter='', chartWhereFilter='', chartsVisible=true, detailId=null, editId=null, currentStatus='à voir';
+let imdbTop100Only=localStorage.getItem('cj_imdb_top100')==='1';
+function toggleImdbTop100(){
+  imdbTop100Only=!imdbTop100Only;
+  localStorage.setItem('cj_imdb_top100',imdbTop100Only?'1':'0');
+  const b=document.getElementById('imdb-top100-btn');
+  if(b){b.classList.toggle('active',imdbTop100Only);b.textContent=imdbTop100Only?'250':'100';}
+  render();
+  if(typeof currentChart!=='undefined'&&currentChart===3)drawRepart();
+}
 // Compute the "Où voir" label for a movie (same logic as drawWhereStats groups)
 function whereLabelOf(m){
   if(!m)return '';
