@@ -281,14 +281,13 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">NY Times — ton classement</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v52 · status bar + top 100</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v53 · top 100 dans filtres</p>
     </div>
     <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
   </div>
 </div>
 
 <div class="list-switcher">
-  <button id="imdb-top100-btn" class="list-switch-btn" style="display:none;flex:0 0 auto;padding:10px 12px;" onclick="toggleImdbTop100()" title="N'afficher que les 100 premiers du Top 250">100</button>
   <button id="list-btn-perso" class="list-switch-btn active" onclick="switchList('perso')">🏆 NY Times <span class="list-switch-count" id="list-cnt-perso"></span></button>
   <button id="list-btn-imdb" class="list-switch-btn" onclick="switchList('imdb')">⭐ Top 250 IMDb <span class="list-switch-count" id="list-cnt-imdb"></span></button>
 </div>
@@ -359,6 +358,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
   <div class="tab active" onclick="setFilter('tous',this)">Tous</div>
   <div class="tab" onclick="setFilter('vu',this)">✅ Vus</div>
   <div class="tab" onclick="setFilter('à voir',this)">🔖 À voir</div>
+  <div class="tab" id="imdb-top100-btn" style="display:none;" onclick="toggleImdbTop100()" title="N'afficher que les 100 premiers du Top 250">🥇 Top 100</div>
   <select class="tab-select" id="cat-filter" onchange="render()"><option value="">🎭 Genre</option></select>
   <select class="tab-select" id="plat-filter" onchange="render()"><option value="">🎬 Plateforme</option></select>
   <select class="tab-select" id="month-filter" onchange="render()"><option value="">📅 Mois</option></select>
@@ -991,7 +991,7 @@ function switchList(name){
   document.getElementById('list-btn-perso').classList.toggle('active',name==='perso');
   document.getElementById('list-btn-imdb').classList.toggle('active',name==='imdb');
   const t100=document.getElementById('imdb-top100-btn');
-  if(t100){t100.style.display=name==='imdb'?'block':'none';t100.classList.toggle('active',imdbTop100Only);t100.textContent=imdbTop100Only?'250':'100';}
+  if(t100){t100.style.display=name==='imdb'?'':'none';t100.classList.toggle('active',imdbTop100Only);}
   document.getElementById('subtitle').textContent=name==='imdb'?'Classement IMDb des 250 meilleurs films':'NY Times — ton classement';
   filter='tous';document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelector('.tab').classList.add('active');
   render();
@@ -1130,7 +1130,7 @@ function toggleImdbTop100(){
   imdbTop100Only=!imdbTop100Only;
   localStorage.setItem('cj_imdb_top100',imdbTop100Only?'1':'0');
   const b=document.getElementById('imdb-top100-btn');
-  if(b){b.classList.toggle('active',imdbTop100Only);b.textContent=imdbTop100Only?'250':'100';}
+  if(b)b.classList.toggle('active',imdbTop100Only);
   render();
   if(typeof currentChart!=='undefined'&&currentChart===3)drawRepart();
 }
