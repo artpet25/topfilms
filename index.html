@@ -10,9 +10,13 @@
 <meta name="apple-mobile-web-app-title" content="Films Nounous">
 <meta name="theme-color" content="#f7f7f2">
 <link rel="manifest" href="manifest.json">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://image.tmdb.org; connect-src 'self' https://*.supabase.co https://api.themoviedb.org; frame-ancestors 'none'; base-uri 'self'; object-src 'none';">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Projet Films des Nounous</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<!-- Pin Supabase JS to exact version for reproducibility; SRI not added because jsdelivr can regenerate the build for new sub-versions. The exact-version pin stops silent upgrades. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{
   --bg:#ffffff;--surface:#ffffff;--surface2:#f5f5f7;--surface3:#ebebed;
@@ -281,7 +285,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">NY Times — ton classement</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v56 · notes toujours visibles</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v57 · sécu XSS + CSP</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
       <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
@@ -551,6 +555,12 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 
 
 <script>
+
+// ── HTML ESCAPE ────────────────────────────────────────────────
+// Escape ALL user-controlled strings before putting them into innerHTML / template literals.
+// Hoisted here so every render path gets it. Also used for attribute values.
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function safeUrl(u){const s=String(u==null?'':u).trim();if(!s)return '';if(!/^(https?:\/\/|data:image\/)/i.test(s))return '';return esc(s);}
 
 // ── SEED DATA ──────────────────────────────────────────────────
 // Country mapping for each SEED entry, by array position (0-indexed)
@@ -1394,7 +1404,6 @@ function whereTier(w){
   if(w.region==='FR')return /tubi|pluto|plex|roku|youtube|arte|france|fawesome|rakuten/i.test(w.provider)?{k:2,t:'Gratuit avec pubs'}:{k:0,t:'Inclus en France'};
   return /tubi|pluto|plex|roku|youtube|arte|france|fawesome|rakuten/i.test(w.provider)?{k:2,t:'Gratuit avec pubs (VPN)'}:{k:1,t:'Abonnement, avec VPN'};
 }
-function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 function drawWhereStats(){
   const el=document.getElementById('where-stats');if(!el)return;
@@ -1592,39 +1601,42 @@ function render(){
     const isVu=getStatus(m)==='vu';
     const tc=isVu?'tag-vu':'tag-aVoir';
     const tl=isVu?'✅ Vu':'🔖 À voir';
-    const catTag=m.cat?`<span class="tag tag-cat">${m.cat.split(',')[0].trim()}</span>`:'';
-    const platTag=m.plat?`<span class="tag tag-plat">${m.plat}</span>`:'';
+    const catTag=m.cat?`<span class="tag tag-cat">${esc(m.cat.split(',')[0].trim())}</span>`:'';
+    const platTag=m.plat?`<span class="tag tag-plat">${esc(m.plat)}</span>`:'';
+    const idA=esc(m.id);
+    const emojiA=esc(m.emoji||'🎬');
 
-    // Poster
-    const poster=m.poster
-      ?`<div class="movie-poster"><img src="${m.poster}" data-pid="${m.id}" loading="lazy" alt="" onerror="this.style.display='none'"><div class="movie-poster-fb" data-pfb="${m.id}" style="display:none">${m.emoji||'🎬'}</div></div>`
-      :`<div class="movie-poster"><div class="movie-poster-fb" data-pfb="${m.id}">${m.emoji||'🎬'}</div><img src="" data-pid="${m.id}" style="display:none" loading="lazy" alt=""></div>`;
+    // Poster — URL goes through safeUrl (rejects anything that isn't https:// or data:image/).
+    const posterUrl=safeUrl(m.poster);
+    const poster=posterUrl
+      ?`<div class="movie-poster"><img src="${posterUrl}" data-pid="${idA}" loading="lazy" alt="" onerror="this.style.display='none'"><div class="movie-poster-fb" data-pfb="${idA}" style="display:none">${emojiA}</div></div>`
+      :`<div class="movie-poster"><div class="movie-poster-fb" data-pfb="${idA}">${emojiA}</div><img src="" data-pid="${idA}" style="display:none" loading="lazy" alt=""></div>`;
 
     // Notes row (normal view)
     const notesRow=isVu&&(m.notePen!=null||m.noteArt!=null)
-      ?`<div class="notes-row">${m.notePen!=null?`<div class="note-chip">Pen <span>${m.notePen}/10</span></div>`:''} ${m.noteArt!=null?`<div class="note-chip">Art <span>${m.noteArt}/10</span></div>`:''} ${m.runtime?`<div class="note-chip">⏱ <span>${fmt(m.runtime)}</span></div>`:''}</div>`
+      ?`<div class="notes-row">${m.notePen!=null?`<div class="note-chip">Pen <span>${+m.notePen}/10</span></div>`:''} ${m.noteArt!=null?`<div class="note-chip">Art <span>${+m.noteArt}/10</span></div>`:''} ${m.runtime?`<div class="note-chip">⏱ <span>${fmt(m.runtime)}</span></div>`:''}</div>`
       :m.runtime?`<div class="notes-row"><div class="note-chip">⏱ <span>${fmt(m.runtime)}</span></div></div>`:'';
 
     // Compact meta (compact view) — Cat → Plat → Notes → Statut
     const totalNote=(m.notePen!=null&&m.noteArt!=null)?m.notePen+m.noteArt:null;
     const compactMeta=`<div class="compact-meta">
-      ${m.plat?`<div class="compact-plat">${m.plat}</div>`:''}
-      ${m.notePen!=null?`<div class="compact-note">Pen <span>${m.notePen}</span></div>`:''}
-      ${m.noteArt!=null?`<div class="compact-note">Art <span>${m.noteArt}</span></div>`:''}
-      ${totalNote!=null?`<div class="compact-note" style="color:var(--green);">= <span style="color:var(--green);">${totalNote}/20</span></div>`:''}
+      ${m.plat?`<div class="compact-plat">${esc(m.plat)}</div>`:''}
+      ${m.notePen!=null?`<div class="compact-note">Pen <span>${+m.notePen}</span></div>`:''}
+      ${m.noteArt!=null?`<div class="compact-note">Art <span>${+m.noteArt}</span></div>`:''}
+      ${totalNote!=null?`<div class="compact-note" style="color:var(--green);">= <span style="color:var(--green);">${+totalNote}/20</span></div>`:''}
     </div>`;
 
     // Synopsis toggle
-    const descHtml=m.desc?`<span class="desc-toggle" onclick="toggleDesc(event,'desc-${m.id}')">📖 Synopsis</span><div class="movie-desc" id="desc-${m.id}">${m.desc}</div>`:'';
+    const descHtml=m.desc?`<span class="desc-toggle" onclick="toggleDesc(event,'desc-${idA}')">📖 Synopsis</span><div class="movie-desc" id="desc-${idA}">${esc(m.desc)}</div>`:'';
 
-    return`<div class="movie-card" data-status="${m.status}" onclick="openDetail('${m.id}')">
-      ${m.rank?`<div class="rank-badge">#${m.rank}</div>`:''}
+    return`<div class="movie-card" data-status="${esc(getStatus(m))}" onclick="openDetail('${idA}')">
+      ${m.rank?`<div class="rank-badge">#${+m.rank}</div>`:''}
       ${poster}
       <div class="movie-info">
-        <div class="movie-title">${m.title}${m.country?' '+countryFlag(m.country):''}</div>
-        ${m.director?`<div class="compact-director">🎥 ${m.director}</div>`:''}
+        <div class="movie-title">${esc(m.title)}${m.country?' '+countryFlag(m.country):''}</div>
+        ${m.director?`<div class="compact-director">🎥 ${esc(m.director)}</div>`:''}
         ${compactMeta}
-        <div class="movie-sub">${[m.director,m.year].filter(Boolean).join(' · ')}</div>
+        <div class="movie-sub">${esc([m.director,m.year].filter(Boolean).join(' · '))}</div>
         <div class="tags-row">${catTag}${platTag}<span class="tag ${tc}">${tl}</span></div>
         ${notesRow}
         ${descHtml}
@@ -2066,7 +2078,7 @@ async function openDetail(id){
   hf.textContent=m.emoji||'🎬';hi.style.display='none';hf.style.display='flex';
   const hr=document.getElementById('d-hero-rank');
   if(m.rank){hr.textContent='#'+m.rank+' du classement';hr.style.display='block';}else hr.style.display='none';
-  const imgUrl=m.backdrop||m.poster||'';
+  const imgUrl=safeUrl(m.backdrop||m.poster||'');
   if(imgUrl){hi.src=imgUrl;hi.style.display='block';hf.style.display='none';}
   document.getElementById('d-title').textContent=m.title;
   document.getElementById('d-sub').textContent=[m.director,m.year].filter(Boolean).join(' · ');
@@ -2080,17 +2092,17 @@ async function openDetail(id){
   document.getElementById('d-total').textContent=(m.notePen!=null&&m.noteArt!=null)?(m.notePen+m.noteArt)+'/20':'—';
   document.getElementById('d-date').textContent=getDate(m)||'—';
   let nh='';
-  // Show all 4 notes side by side for quick comparison
+  // Show all 4 notes side by side for quick comparison (numeric values, safe to embed as +n)
   const noteSummary=['Pen','Art','Pou','Mou'].map(who=>{
-    const k='note'+who,n=m[k];
+    const n=m['note'+who];
     if(n==null)return '';
-    return `<span style="display:inline-block;padding:4px 10px;border-radius:12px;background:var(--surface2);margin:2px 4px 2px 0;font-size:12px;"><b>${who}</b> ${n}/10</span>`;
+    return `<span style="display:inline-block;padding:4px 10px;border-radius:12px;background:var(--surface2);margin:2px 4px 2px 0;font-size:12px;"><b>${who}</b> ${+n}/10</span>`;
   }).join('');
   if(noteSummary)nh+=`<div style="margin-bottom:12px;">${noteSummary}</div>`;
-  if(m.notePenText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Pen</div><div class="detail-note-text">"${m.notePenText}"</div></div>`;
-  if(m.noteArtText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Art</div><div class="detail-note-text">"${m.noteArtText}"</div></div>`;
-  if(m.notePouText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Pou</div><div class="detail-note-text">"${m.notePouText}"</div></div>`;
-  if(m.noteMouText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Mou</div><div class="detail-note-text">"${m.noteMouText}"</div></div>`;
+  if(m.notePenText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Pen</div><div class="detail-note-text">"${esc(m.notePenText)}"</div></div>`;
+  if(m.noteArtText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Art</div><div class="detail-note-text">"${esc(m.noteArtText)}"</div></div>`;
+  if(m.notePouText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Pou</div><div class="detail-note-text">"${esc(m.notePouText)}"</div></div>`;
+  if(m.noteMouText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Mou</div><div class="detail-note-text">"${esc(m.noteMouText)}"</div></div>`;
   document.getElementById('d-notes').innerHTML=nh;
   document.getElementById('d-where-block').style.display=isImdb(m)?'block':'none';
   if(isImdb(m)){renderWhereDetail(m);document.getElementById('d-where-btn').onclick=()=>findWhereOne(m.id);}

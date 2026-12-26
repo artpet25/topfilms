@@ -1,4 +1,4 @@
-const CACHE_NAME = 'films-nounous-v56';
+const CACHE_NAME = 'films-nounous-v57';
 
 const PRECACHE_ASSETS = [
   '/topfilms/',
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
       (event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html'))) {
     event.respondWith(
       fetch(event.request, { cache: 'no-store' }).then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
@@ -59,13 +59,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for other same-origin assets
+  // Cache-first for other same-origin assets (only cache 'basic' responses to avoid
+  // storing opaque / proxied / corrupt replies forever).
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
-          if (!response || response.status !== 200) return response;
+          if (!response || response.status !== 200 || response.type !== 'basic') return response;
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           return response;
