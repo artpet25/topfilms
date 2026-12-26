@@ -281,7 +281,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">NY Times — ton classement</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v55 · 💑 Parents</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v56 · notes toujours visibles</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
       <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
@@ -504,15 +504,15 @@ input[type=range]{width:100%;accent-color:var(--accent);}
         <div class="status-btn" data-s="vu" onclick="selectStatus('vu')">✅ Vu</div>
       </div>
     </div>
+    <div class="two-col">
+      <div class="field"><label>Note Pen (0-10)</label><input type="number" id="f-notePen" min="0" max="10"></div>
+      <div class="field"><label>Note Art (0-10)</label><input type="number" id="f-noteArt" min="0" max="10"></div>
+    </div>
+    <div class="two-col">
+      <div class="field"><label>Note Pou (0-10)</label><input type="number" id="f-notePou" min="0" max="10"></div>
+      <div class="field"><label>Note Mou (0-10)</label><input type="number" id="f-noteMou" min="0" max="10"></div>
+    </div>
     <div id="f-vu-fields" style="display:none;">
-      <div class="two-col">
-        <div class="field"><label>Note Pen (0-10)</label><input type="number" id="f-notePen" min="0" max="10"></div>
-        <div class="field"><label>Note Art (0-10)</label><input type="number" id="f-noteArt" min="0" max="10"></div>
-      </div>
-      <div class="two-col">
-        <div class="field"><label>Note Pou (0-10)</label><input type="number" id="f-notePou" min="0" max="10"></div>
-        <div class="field"><label>Note Mou (0-10)</label><input type="number" id="f-noteMou" min="0" max="10"></div>
-      </div>
       <div class="field"><label>Date visionnage</label><input type="date" id="f-dateWatched"></div>
     </div>
     <div class="field"><label>Note Pen — commentaire</label><textarea id="f-notePenText" placeholder="Ton ressenti personnel…"></textarea></div>
