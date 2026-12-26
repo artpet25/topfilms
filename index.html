@@ -281,9 +281,12 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">NY Times — ton classement</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v53 · top 100 dans filtres</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v54 · comptes Nounous/Parents</p>
     </div>
-    <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
+    <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+      <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
+      <div id="account-badge" style="font-size:10px;padding:3px 8px;border-radius:10px;background:var(--surface2);color:var(--muted);white-space:nowrap;">👫 Nounous</div>
+    </div>
   </div>
 </div>
 
@@ -392,6 +395,22 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 <div class="list" id="list"></div>
 <button class="fab" onclick="if(activeList==='imdb')switchList('perso');openModal();">＋</button>
 
+<!-- LOGIN OVERLAY (first launch) -->
+<div id="login-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:200;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:var(--surface);border-radius:24px;padding:28px 22px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+    <div style="font-size:48px;margin-bottom:8px;">🎬</div>
+    <h2 style="font-family:'Playfair Display',serif;font-size:22px;margin-bottom:6px;">Bienvenue !</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">Qui utilise cette app ?</p>
+    <button onclick="setAccount('nounous')" style="width:100%;padding:16px;border-radius:16px;border:2px solid var(--accent);background:var(--surface);color:var(--text);font-size:16px;font-weight:600;cursor:pointer;margin-bottom:10px;font-family:'DM Sans',sans-serif;">
+      👫 Les Nounous <span style="font-size:12px;color:var(--muted);font-weight:400;">(Pen + Art)</span>
+    </button>
+    <button onclick="setAccount('parents')" style="width:100%;padding:16px;border-radius:16px;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;">
+      👴👵 Les Parents <span style="font-size:12px;color:var(--muted);font-weight:400;">(Pou + Mou)</span>
+    </button>
+    <p style="font-size:10px;color:var(--muted);margin-top:14px;">Chaque compte a son propre "vu" et ses dates de visionnage. Les notes et le catalogue sont partagés.</p>
+  </div>
+</div>
+
 <div id="poster-toast" style="display:none;position:fixed;bottom:94px;left:50%;transform:translateX(-50%);background:rgba(20,20,28,.95);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;z-index:50;box-shadow:0 8px 28px rgba(0,0,0,.5);max-width:90vw;text-align:center;"></div>
 
 <!-- DETAIL -->
@@ -490,10 +509,16 @@ input[type=range]{width:100%;accent-color:var(--accent);}
         <div class="field"><label>Note Pen (0-10)</label><input type="number" id="f-notePen" min="0" max="10"></div>
         <div class="field"><label>Note Art (0-10)</label><input type="number" id="f-noteArt" min="0" max="10"></div>
       </div>
+      <div class="two-col">
+        <div class="field"><label>Note Pou (0-10)</label><input type="number" id="f-notePou" min="0" max="10"></div>
+        <div class="field"><label>Note Mou (0-10)</label><input type="number" id="f-noteMou" min="0" max="10"></div>
+      </div>
       <div class="field"><label>Date visionnage</label><input type="date" id="f-dateWatched"></div>
     </div>
     <div class="field"><label>Note Pen — commentaire</label><textarea id="f-notePenText" placeholder="Ton ressenti personnel…"></textarea></div>
     <div class="field"><label>Note Art — commentaire</label><textarea id="f-noteArtText" placeholder="Appréciation artistique…"></textarea></div>
+    <div class="field"><label>Note Pou — commentaire</label><textarea id="f-notePouText" placeholder="Avis de Pou…"></textarea></div>
+    <div class="field"><label>Note Mou — commentaire</label><textarea id="f-noteMouText" placeholder="Avis de Mou…"></textarea></div>
     <div class="field"><label>Emoji</label><input type="text" id="f-emoji" placeholder="🎬" maxlength="2"></div>
     <button class="btn-submit" onclick="saveMovie()">Enregistrer</button>
   </div>
@@ -978,6 +1003,22 @@ function saveOne(m){save();cloudUpsert(m);}
 // Helpers defined BEFORE seed/hydrate calls so they are in scope at parse time
 function isImdb(m){return !!(m&&typeof m.id==='string'&&m.id.startsWith('imdb_'));}
 let activeList=localStorage.getItem('cj_active_list')||'perso';
+// ── MULTI-ACCOUNT ─────────────────────────────────────────────
+// Two accounts: 'nounous' (Pen+Art) and 'parents' (Pou+Mou). Each has its own status+dateWatched.
+// Shared: everything else including platform and the 4 note slots. Choice made once at first install.
+let account=localStorage.getItem('cj_account')||'';
+function setAccount(a){account=a;localStorage.setItem('cj_account',a);hideLoginModal();renderAccountBadge();render();}
+function getStatus(m){return account==='parents'?(m.parents&&m.parents.status)||'à voir':m.status||'à voir';}
+function getDate(m){return account==='parents'?(m.parents&&m.parents.dateWatched)||'':m.dateWatched||'';}
+function setStatus(m,v){if(account==='parents'){m.parents=m.parents||{};m.parents.status=v;}else{m.status=v;}}
+function setDate(m,v){if(account==='parents'){m.parents=m.parents||{};m.parents.dateWatched=v;}else{m.dateWatched=v;}}
+function showLoginModal(){document.getElementById('login-overlay').style.display='flex';}
+function hideLoginModal(){document.getElementById('login-overlay').style.display='none';}
+function renderAccountBadge(){
+  const el=document.getElementById('account-badge');
+  if(!el)return;
+  el.textContent=account==='parents'?'👴👵 Parents':'👫 Nounous';
+}
 function inActiveList(m){
   if(activeList==='imdb'){
     if(!isImdb(m))return false;
@@ -1479,8 +1520,8 @@ function render(){
   // Update list switcher counts
   const persoCnt=movies.filter(m=>!isImdb(m)).length;
   const imdbCnt=movies.filter(isImdb).length;
-  const persoVu=movies.filter(m=>!isImdb(m)&&m.status==='vu').length;
-  const imdbVu=movies.filter(m=>isImdb(m)&&m.status==='vu').length;
+  const persoVu=movies.filter(m=>!isImdb(m)&&getStatus(m)==='vu').length;
+  const imdbVu=movies.filter(m=>isImdb(m)&&getStatus(m)==='vu').length;
   const pc=document.getElementById('list-cnt-perso');if(pc)pc.textContent=`${persoVu}/${persoCnt}`;
   const ic=document.getElementById('list-cnt-imdb');if(ic)ic.textContent=`${imdbVu}/${imdbCnt}`;
   // Filter to active list for the rest of render
@@ -1504,7 +1545,7 @@ function render(){
   const pval=psel.value;
   psel.innerHTML='<option value="">🎬 Plateforme</option>'+allPlats.map(p=>`<option value="${p}"${p===pval?' selected':''}>${p}</option>`).join('');
 
-  const allMonths=[...new Set(activeMovies.filter(m=>m.dateWatched).map(m=>m.dateWatched.substring(0,7)))].sort().reverse();
+  const allMonths=[...new Set(activeMovies.filter(m=>getDate(m)).map(m=>getDate(m).substring(0,7)))].sort().reverse();
   const msel=document.getElementById('month-filter');
   const mval=msel.value;
   msel.innerHTML='<option value="">📅 Mois</option>'+allMonths.map(ym=>{
@@ -1514,12 +1555,12 @@ function render(){
 
   let list=activeMovies.filter(m=>{
     if(!m||!m.title)return false;
-    const mf=filter==='tous'||m.status===filter;
+    const mf=filter==='tous'||getStatus(m)===filter;
     const mq=!q||m.title.toLowerCase().includes(q)||(m.director||'').toLowerCase().includes(q)||(m.cat||'').toLowerCase().includes(q);
     const mcat=!catF||(m.cat||'').split(/[,/]/).map(c=>c.trim()).includes(catF);
     const mp=!platF||m.plat===platF;
-    const mm=!monthF||(m.dateWatched&&m.dateWatched.startsWith(monthF));
-    const mc=!chartMonthFilter||(m.dateWatched&&m.dateWatched.startsWith(chartMonthFilter));
+    const mm=!monthF||(getDate(m)&&getDate(m).startsWith(monthF));
+    const mc=!chartMonthFilter||(getDate(m)&&getDate(m).startsWith(chartMonthFilter));
     const mcc=!chartCountryFilter||m.country===chartCountryFilter;
     if(!mcc)return false;
     const mca=!chartCatFilter||(m.cat||'').split(/[,/]/).map(c=>c.trim()).includes(chartCatFilter);
@@ -1548,7 +1589,7 @@ function render(){
   if(!list.length){el.innerHTML=`<div class="empty"><div class="big">🎞</div><p>Aucun film. Appuie sur + !</p></div>`;updateStats();return;}
 
   el.innerHTML=list.map(m=>{
-    const isVu=m.status==='vu';
+    const isVu=getStatus(m)==='vu';
     const tc=isVu?'tag-vu':'tag-aVoir';
     const tl=isVu?'✅ Vu':'🔖 À voir';
     const catTag=m.cat?`<span class="tag tag-cat">${m.cat.split(',')[0].trim()}</span>`:'';
@@ -1598,22 +1639,22 @@ function render(){
 function updateStats(){
   const act=movies.filter(inActiveList);
   document.getElementById('s-total').textContent=act.length;
-  document.getElementById('s-vu').textContent=act.filter(m=>m.status==='vu').length;
-  document.getElementById('s-av').textContent=act.filter(m=>m.status==='à voir').length;
+  document.getElementById('s-vu').textContent=act.filter(m=>getStatus(m)==='vu').length;
+  document.getElementById('s-av').textContent=act.filter(m=>getStatus(m)==='à voir').length;
   const prefix=activeList==='imdb'?'IMDb Top 250':'NY Times';
-  document.getElementById('subtitle').textContent=`${prefix} · ${act.length} films · ${act.filter(m=>m.status==='vu').length} vus`;
+  document.getElementById('subtitle').textContent=`${prefix} · ${act.length} films · ${act.filter(m=>getStatus(m)==='vu').length} vus`;
   // Pace — only for perso list
   const paceEl=document.getElementById('s-pace');
   if(!paceEl)return;
   if(activeList==='imdb'){
-    const vu=act.filter(m=>m.status==='vu').length;
+    const vu=act.filter(m=>getStatus(m)==='vu').length;
     paceEl.innerHTML=`🎬 <strong style="color:var(--accent)">${vu}/250</strong> films du classement IMDb vus (${Math.round(vu/250*100)}%)`;
     return;
   }
   const now=new Date();
   const end=new Date('2026-12-31T23:59:59');
   const weeksLeft=Math.max(1,Math.ceil((end-now)/(7*24*60*60*1000)));
-  const toWatch=act.filter(m=>m.status==='à voir').length;
+  const toWatch=act.filter(m=>getStatus(m)==='à voir').length;
   const perWeek=(toWatch/weeksLeft).toFixed(1);
   paceEl.innerHTML=toWatch===0?'🏆 Tous les films sont vus !':`📅 <strong style="color:var(--accent)">${perWeek}</strong> film${perWeek>=2?'s':''}/sem. pour finir d'ici fin 2026 · ${weeksLeft} sem. restantes`;
 }
@@ -1625,8 +1666,8 @@ function drawChart(){
   if(!canvas)return;
   const MONTHS_FR=['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
   const countsAll={};
-  movies.filter(m=>inActiveList(m)&&m.dateWatched&&m.status==='vu').forEach(m=>{
-    const ym=m.dateWatched.substring(0,7);
+  movies.filter(m=>inActiveList(m)&&getDate(m)&&getStatus(m)==='vu').forEach(m=>{
+    const ym=getDate(m).substring(0,7);
     countsAll[ym]=(countsAll[ym]||0)+1;
   });
   const allKeys=Object.keys(countsAll).sort();
@@ -1907,7 +1948,7 @@ function togglePlatformFilter(p){
   drawPlatformStats();
 }
 function drawAvgStats(){
-  const vu=movies.filter(m=>inActiveList(m)&&m.status==='vu');
+  const vu=movies.filter(m=>inActiveList(m)&&getStatus(m)==='vu');
   const penMovies=vu.filter(m=>m.notePen!=null);
   const artMovies=vu.filter(m=>m.noteArt!=null);
   const bothMovies=vu.filter(m=>m.notePen!=null&&m.noteArt!=null);
@@ -1952,8 +1993,8 @@ function toggleCharts(){
 function drawHoursChart(){
   const canvas=document.getElementById('chart-hours');
   if(!canvas)return;
-  const vuMins=movies.filter(m=>inActiveList(m)&&m.status==='vu'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
-  const avMins=movies.filter(m=>inActiveList(m)&&m.status==='à voir'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
+  const vuMins=movies.filter(m=>inActiveList(m)&&getStatus(m)==='vu'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
+  const avMins=movies.filter(m=>inActiveList(m)&&getStatus(m)==='à voir'&&m.runtime).reduce((s,m)=>s+(m.runtime||0),0);
   if(!vuMins&&!avMins)return;
 
   const dpr=window.devicePixelRatio||1;
@@ -2037,10 +2078,19 @@ async function openDetail(id){
   document.getElementById('d-pen').textContent=nd(m.notePen);
   document.getElementById('d-art').textContent=nd(m.noteArt);
   document.getElementById('d-total').textContent=(m.notePen!=null&&m.noteArt!=null)?(m.notePen+m.noteArt)+'/20':'—';
-  document.getElementById('d-date').textContent=m.dateWatched||'—';
+  document.getElementById('d-date').textContent=getDate(m)||'—';
   let nh='';
+  // Show all 4 notes side by side for quick comparison
+  const noteSummary=['Pen','Art','Pou','Mou'].map(who=>{
+    const k='note'+who,n=m[k];
+    if(n==null)return '';
+    return `<span style="display:inline-block;padding:4px 10px;border-radius:12px;background:var(--surface2);margin:2px 4px 2px 0;font-size:12px;"><b>${who}</b> ${n}/10</span>`;
+  }).join('');
+  if(noteSummary)nh+=`<div style="margin-bottom:12px;">${noteSummary}</div>`;
   if(m.notePenText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Pen</div><div class="detail-note-text">"${m.notePenText}"</div></div>`;
   if(m.noteArtText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Art</div><div class="detail-note-text">"${m.noteArtText}"</div></div>`;
+  if(m.notePouText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Pou</div><div class="detail-note-text">"${m.notePouText}"</div></div>`;
+  if(m.noteMouText)nh+=`<div class="detail-note-block"><div class="detail-note-label">Note Mou</div><div class="detail-note-text">"${m.noteMouText}"</div></div>`;
   document.getElementById('d-notes').innerHTML=nh;
   document.getElementById('d-where-block').style.display=isImdb(m)?'block':'none';
   if(isImdb(m)){renderWhereDetail(m);document.getElementById('d-where-btn').onclick=()=>findWhereOne(m.id);}
@@ -2061,10 +2111,12 @@ function openModal(id=null){
   editId=id;
   document.getElementById('modal-title').textContent=id?'Modifier':'Ajouter un film';
   const m=id?movies.find(x=>x.id===id):null;
-  ['title','director','year','runtime','rank','cat','plat','desc','poster','notePen','noteArt','notePenText','noteArtText','dateWatched','emoji','country'].forEach(f=>{
+  ['title','director','year','runtime','rank','cat','plat','desc','poster','notePen','noteArt','notePou','noteMou','notePenText','noteArtText','notePouText','noteMouText','emoji','country'].forEach(f=>{
     const el=document.getElementById('f-'+f);if(el)el.value=m?.[f]??'';
   });
-  selectStatus(m?.status||'à voir');
+  // dateWatched + status: use per-account helpers
+  document.getElementById('f-dateWatched').value=m?getDate(m):'';
+  selectStatus(m?getStatus(m):'à voir');
   document.getElementById('overlay').classList.add('open');
 }
 function closeModal(){document.getElementById('overlay').classList.remove('open');}
@@ -2074,6 +2126,7 @@ function saveMovie(){
   if(!title){document.getElementById('f-title').style.borderColor='var(--red)';return;}
   document.getElementById('f-title').style.borderColor='';
   const pv=document.getElementById('f-notePen').value,av=document.getElementById('f-noteArt').value;
+  const pov=document.getElementById('f-notePou').value,mov=document.getElementById('f-noteMou').value;
   const old=editId?movies.find(x=>x.id===editId):{};
   const m={
     id:editId||Date.now().toString(),title,
@@ -2087,23 +2140,32 @@ function saveMovie(){
     desc:document.getElementById('f-desc').value.trim(),
     poster:document.getElementById('f-poster').value.trim(),
     backdrop:old.backdrop||'',
-    status:currentStatus,
     notePen:pv!==''?parseFloat(pv):null,
     noteArt:av!==''?parseFloat(av):null,
+    notePou:pov!==''?parseFloat(pov):null,
+    noteMou:mov!==''?parseFloat(mov):null,
     notePenText:document.getElementById('f-notePenText').value.trim(),
     noteArtText:document.getElementById('f-noteArtText').value.trim(),
-    dateWatched:document.getElementById('f-dateWatched').value,
+    notePouText:document.getElementById('f-notePouText').value.trim(),
+    noteMouText:document.getElementById('f-noteMouText').value.trim(),
     progress:0,
     emoji:document.getElementById('f-emoji').value.trim()||'🎬',
   };
-  // Garde les infos « Où regarder » et repère une plateforme modifiée à la main.
+  // Carry over the other account's per-user fields from the existing record.
+  if(old.status!==undefined)m.status=old.status;
+  if(old.dateWatched)m.dateWatched=old.dateWatched;
+  if(old.parents)m.parents=old.parents;
+  // Apply current account's edits via helpers
+  setStatus(m,currentStatus);
+  setDate(m,document.getElementById('f-dateWatched').value);
+  // Keep where-to-watch info + manual platform flag.
   if(old.where)m.where=old.where;
   if(old.tmdbId)m.tmdbId=old.tmdbId;
   if(old.platAuto&&m.plat===old.plat)m.platAuto=true;
   if(editId)movies=movies.map(x=>x.id===editId?m:x);else movies.unshift(m);
   saveOne(m);
   // Mirror sync: propagate user-data fields to a matching entry in the OTHER list (same title)
-  const SYNC_FIELDS=['status','notePen','noteArt','notePenText','noteArtText','dateWatched','plat','poster','emoji','country'];
+  const SYNC_FIELDS=['status','notePen','noteArt','notePou','noteMou','notePenText','noteArtText','notePouText','noteMouText','dateWatched','plat','poster','emoji','country','parents'];
   const nk=normTitle(m.title);
   const mirror=movies.find(x=>x&&x.id!==m.id&&x.title&&normTitle(x.title)===nk&&isImdb(x)!==isImdb(m));
   if(mirror){
@@ -2119,6 +2181,9 @@ function saveMovie(){
   render();closeModal();
 }
 
+// Show login modal at first launch if account not picked yet; otherwise set default
+if(!account){showLoginModal();}
+else{renderAccountBadge();}
 render();
 
 // Initial cloud sync — merge cloud into local (cloud wins per-movie by id)
