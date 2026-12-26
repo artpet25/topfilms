@@ -281,7 +281,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div>
       <h1>🎬 Films des Nounous</h1>
       <p id="subtitle">NY Times — ton classement</p>
-      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v54 · comptes Nounous/Parents</p>
+      <p style="font-size:9px;color:var(--muted);opacity:.5;margin-top:2px;">v55 · 💑 Parents</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
       <div id="syncBadge" onclick="alert(window.__syncLog||'Pas encore de log')" style="cursor:pointer;font-size:11px;padding:6px 10px;border-radius:12px;background:#eee;color:#333;font-weight:600;white-space:nowrap;">⏳ init</div>
@@ -405,7 +405,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       👫 Les Nounous <span style="font-size:12px;color:var(--muted);font-weight:400;">(Pen + Art)</span>
     </button>
     <button onclick="setAccount('parents')" style="width:100%;padding:16px;border-radius:16px;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;">
-      👴👵 Les Parents <span style="font-size:12px;color:var(--muted);font-weight:400;">(Pou + Mou)</span>
+      💑 Les Parents <span style="font-size:12px;color:var(--muted);font-weight:400;">(Pou + Mou)</span>
     </button>
     <p style="font-size:10px;color:var(--muted);margin-top:14px;">Chaque compte a son propre "vu" et ses dates de visionnage. Les notes et le catalogue sont partagés.</p>
   </div>
@@ -1017,7 +1017,7 @@ function hideLoginModal(){document.getElementById('login-overlay').style.display
 function renderAccountBadge(){
   const el=document.getElementById('account-badge');
   if(!el)return;
-  el.textContent=account==='parents'?'👴👵 Parents':'👫 Nounous';
+  el.textContent=account==='parents'?'💑 Parents':'👫 Nounous';
 }
 function inActiveList(m){
   if(activeList==='imdb'){
